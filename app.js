@@ -399,7 +399,7 @@ let ownerBusy = false;
 async function apiRequest(path, body) {
   const response = await fetch((pagesApi || '') + '/api/' + path, {
     cache: 'no-store',
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(pagesApi ? 60_000 : 25_000),
     ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
   const result = await response.json();
