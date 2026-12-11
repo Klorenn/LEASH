@@ -2,12 +2,15 @@
 
 extern crate alloc;
 
+#[cfg(feature = "noir")]
+mod noir;
 mod policy;
 mod types;
 
 pub use types::*;
 
 use leash_policy_core as core_policy;
+#[cfg(not(feature = "noir"))]
 use risc0_interface::RiscZeroVerifierClient;
 use soroban_sdk::{
     Address, Bytes, BytesN, Env, IntoVal, contract, contractclient, contractimpl, contracttype,
@@ -24,7 +27,6 @@ mod test;
 
 const SECONDS_PER_DAY: u64 = 86_400;
 const LEDGERS_PER_DAY: u32 = 17_280;
-const GROTH16_SEAL_LEN: u32 = 260;
 
 #[contractclient(name = "ReflectorClient")]
 pub trait Reflector {
@@ -70,6 +72,8 @@ impl LeashAccount {
         }
         address_bytes(&config.owner)?;
         config.owner.require_auth();
+        #[cfg(feature = "noir")]
+        noir::check_key(&env, &config)?;
         Self::store_policy(&env, &config, 1, rules)?;
         Self::store_config(&env, &config);
         Ok(())
@@ -292,6 +296,8 @@ impl LeashAccount {
         canonical_intent.action_hash = core_policy::action_hash(&canonical_intent);
 
         let price = Self::read_price(&env, &config.oracle, &policy.rules.oracle_asset)?;
+        #[cfg(feature = "noir")]
+        let challenge_expiration = challenge.expiration;
         let expected = core_policy::evaluate(&core_policy::PolicyInput {
             intent: canonical_intent,
             policy: canonical_policy,
@@ -310,16 +316,27 @@ impl LeashAccount {
         if journal != Bytes::from_slice(&env, &expected.encode()) {
             return Err(Error::InvalidJournal);
         }
-        if seal.len() != GROTH16_SEAL_LEN {
-            return Err(Error::InvalidProof);
+        #[cfg(not(feature = "noir"))]
+        {
+            let verifier = RiscZeroVerifierClient::new(&env, &config.verifier);
+            if seal.len() != 260
+                || !matches!(
+                    verifier.try_verify(&seal, &config.image_id, &journal_hash),
+                    Ok(Ok(()))
+                )
+            {
+                return Err(Error::InvalidProof);
+            }
         }
-        let verifier = RiscZeroVerifierClient::new(&env, &config.verifier);
-        if !matches!(
-            verifier.try_verify(&seal, &config.image_id, &journal_hash),
-            Ok(Ok(()))
-        ) {
-            return Err(Error::InvalidProof);
-        }
+        #[cfg(feature = "noir")]
+        noir::verify(
+            &env,
+            &config,
+            &expected,
+            &policy.rules,
+            challenge_expiration,
+            &seal,
+        )?;
 
         let record = PaymentRecord {
             action_hash: BytesN::from_array(&env, &expected.action_hash),

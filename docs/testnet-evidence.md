@@ -73,3 +73,28 @@ At ledger 6193797, the deployed verifier accepted the proof in simulation
 and rejected an altered journal with contract error 0. The simulation
 reported 34,302,956 instructions. The deployed smart account still pins the
 different guest image listed above. This verification does not spend funds.
+
+## First x402 payment with Noir
+
+The separately deployed [Noir account](https://stellar.expert/explorer/testnet/contract/CCZ3ZF2CVVIZEC25PEVLZPR2W3ENG3VRLMXITFCJ7M5SKSQ5VIMSVG3I)
+pins the SHA-256 of the verifier key,
+`d5eb4c761f1874ff5a84590ab13f4f1c048845ca098d31ff020f2e456f2aa590`.
+It was deployed at ledger 6195235 and funded with 0.01 test USDC at ledger
+6195239. [Deployment](https://stellar.expert/explorer/testnet/tx/920859414828e4953bede57cf111133e0bac41e5e94d494c8af7fd881a7355fe)
+and [funding](https://stellar.expert/explorer/testnet/tx/5ed231dafd5a2b3b8fdb189df35c11eebe45e5df24ecc25e756659454f14f233).
+
+A local seller issued the x402 challenge. The buyer created a Noir proof,
+paid 0.001 test USDC and received HTTP 200 with a successful
+`PAYMENT-RESPONSE` for the same transaction. Resuming with the saved receipt
+returned the same delivery and transaction hash. The payment confirmed on
+Stellar Testnet at ledger 6195254. [Confirmed payment](https://stellar.expert/explorer/testnet/tx/2f42d3ab955e225e46695af6c6168a62e510f77a347730c593dc9ec6a07f26ac)
+
+The signed transaction measured 17,492 bytes and budgeted 98,966,323
+instructions. The account balance was 0.009 USDC after receipt recovery.
+Simulating the same payment invocation with a fresh transaction sequence
+returned contract error 15 (`NonceUsed`).
+
+Build the account with `stellar contract build --locked --package leash-account --features noir`.
+Install the prover with `npm --prefix circuits/policy-noir ci`, point the buyer
+at the active seller and account, and set `LEASH_PROVER_MODE=noir` to select the
+Node prover. In this build the `image_id` field carries the verification-key digest.

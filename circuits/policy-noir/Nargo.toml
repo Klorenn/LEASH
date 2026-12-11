@@ -1,0 +1,4 @@
+[package]
+name = "leash_policy_benchmark"
+type = "bin"
+compiler_version = "1.0.0-beta.9"

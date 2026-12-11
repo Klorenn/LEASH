@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { open, readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import {
   Account,
   Address,
@@ -299,7 +300,9 @@ function proverInput(
 }
 
 async function prove(input: ReturnType<typeof proverInput>, imageId: string) {
-  const command = process.env.LEASH_PROVER_BIN;
+  const noir = process.env.LEASH_PROVER_MODE === "noir";
+  const script = fileURLToPath(new URL("../../../circuits/policy-noir/prove.mjs", import.meta.url));
+  const command = noir ? process.execPath : process.env.LEASH_PROVER_BIN;
   if (!command) throw new Error("Set LEASH_PROVER_BIN to the built leash-agent executable");
   const timeout = Number(process.env.LEASH_PROVER_TIMEOUT_SECONDS ?? "600");
   if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 3600)
@@ -308,14 +311,14 @@ async function prove(input: ReturnType<typeof proverInput>, imageId: string) {
   // Node 24 emits exact JSON integer tokens for Rust's u128/i128 fields.
   const json = JSON as typeof JSON & { rawJSON(text: string): object };
   const serialized = JSON.stringify(input, (_key, value: unknown) =>
-    typeof value === "bigint" ? json.rawJSON(value.toString()) : value,
+    typeof value === "bigint" ? (noir ? value.toString() : json.rawJSON(value.toString())) : value,
   );
   const stdout = await new Promise<string>((resolve, reject) => {
     const env = { ...process.env };
     delete env.STELLAR_PRIVATE_KEY;
     delete env.RECIPIENT_SECRET_KEY;
     delete env.LEASH_DELIVERY_KEY;
-    const child = spawn(command, ["prove", "--input", "-"], {
+    const child = spawn(command, [...(noir ? [script] : []), "prove", "--input", "-"], {
       env,
       stdio: ["pipe", "pipe", "inherit"],
     });
@@ -349,9 +352,9 @@ async function prove(input: ReturnType<typeof proverInput>, imageId: string) {
     typeof result.journal !== "string" ||
     !/^[0-9a-f]{820}$/.test(result.journal) ||
     typeof result.seal !== "string" ||
-    !/^[0-9a-f]{520}$/.test(result.seal)
+    !(noir ? /^[0-9a-f]{29184}$/ : /^[0-9a-f]{520}$/).test(result.seal)
   )
-    throw new Error("Prover output does not match the deployed Groth16 guest");
+    throw new Error("Prover output does not match the deployed verifier configuration");
   const journal = Buffer.from(result.journal, "hex");
   if (!journal.subarray(378).equals(Buffer.from(input.intent.action_hash))) {
     throw new Error("Prover journal differs from the requested payment");

@@ -21,7 +21,8 @@ const owner = execFileSync('stellar', ['keys', 'address', identity], { encoding:
 if (owner === agent) throw new Error('Owner and agent identities must differ');
 
 const sha256 = data => createHash('sha256').update(data).digest();
-const verifierArtifact = await readFile(new URL('../contracts/risc0-verifier/artifacts/risc0_verifier.wasm', import.meta.url));
+const verifierArtifact = await readFile(process.env.LEASH_VERIFIER_WASM ||
+  new URL('../contracts/risc0-verifier/artifacts/risc0_verifier.wasm', import.meta.url));
 const verifierOnChain = await server.getContractWasmByContractId(verifier);
 if (!sha256(verifierArtifact).equals(sha256(verifierOnChain))) {
   throw new Error('The requested verifier differs from the repository artifact');

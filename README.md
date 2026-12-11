@@ -17,7 +17,7 @@ Este documento describe la especificación inicial del producto, su arquitectura
 - **Fecha límite:** 29 de diciembre de 2026.
 - **Red objetivo para la demo:** Stellar Testnet.
 - **Hackathon:** [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail).
-- **Roadmap operativo:** [Roadmap técnico con checklist](docs/technical-roadmap.md).
+- **Roadmap operativo:** [Roadmap técnico con checklist](docs/technical-roadmap.md). [Checklist de cierre](docs/launch-checklist.md).
 - **Revisión por agentes:** [Flujo Builder → Auditor con Raven → Corrección](docs/agent-workflow.md).
 
 > El verificador usa los parámetros corregidos RISC Zero 3.1, selector `e71e6620`. La prueba Groth16 oficial de RISC Zero valida ese verificador. El guest de Leash generó y verificó localmente un receipt STARK con journal de 410 bytes. El pago x402 real requiere el wrapping Groth16 del guest, USDC en la smart account y confirmación de Stellar Testnet. El seller valida el recibo y el evento antes de entregar el recurso. Los datos de ejemplo del dashboard se identifican como simulación.

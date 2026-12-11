@@ -9,6 +9,9 @@ publish = false
 crate-type = ["lib", "cdylib"]
 doctest = false
 
+[features]
+noir = []
+
 [dependencies]
 leash-policy-core = { path = "../../circuits/policy-core" }
 risc0-interface.workspace = true
