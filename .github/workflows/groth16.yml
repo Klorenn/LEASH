@@ -1,0 +1,32 @@
+name: Verify Leash Groth16 guest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+      - name: Install pinned RISC Zero tools
+        run: |
+          curl -fsSL https://risczero.com/install | bash
+          echo "$HOME/.risc0/bin" >> "$GITHUB_PATH"
+          "$HOME/.risc0/bin/rzup" install rust 1.97.0
+          "$HOME/.risc0/bin/rzup" install r0vm 3.1.0
+      - name: Generate a Leash Groth16 fixture and verify it against Wasm
+        run: scripts/prove-groth16.sh > leash-groth16.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leash-groth16-fixture
+          path: leash-groth16.json
+          if-no-files-found: error

@@ -1,0 +1,58 @@
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      LEASH_DOMAIN: "${LEASH_DOMAIN:?Set LEASH_DOMAIN}"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+      seller:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: web
+    restart: unless-stopped
+    environment:
+      LEASH_ACCOUNT_CONTRACT_ID: "${LEASH_ACCOUNT_CONTRACT_ID:?Set LEASH_ACCOUNT_CONTRACT_ID}"
+      STELLAR_RPC_URL: "${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
+      LEASH_OWNER_WRITES: "0"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4173/api/mode').then(r=>r.json()).then(x=>{if(x.mode!=='testnet') process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  seller:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: seller
+    restart: unless-stopped
+    env_file: .env.seller
+    environment:
+      LEASH_ACCOUNT_CONTRACT_ID: "${LEASH_ACCOUNT_CONTRACT_ID:?Set LEASH_ACCOUNT_CONTRACT_ID}"
+      STELLAR_RPC_URL: "${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
+      STELLAR_RECIPIENT: "${STELLAR_RECIPIENT:?Set STELLAR_RECIPIENT}"
+      SELLER_RESOURCE_URL: "https://${LEASH_DOMAIN:?Set LEASH_DOMAIN}/api/market/market-data"
+      X402_AMOUNT_ATOMIC: "${X402_AMOUNT_ATOMIC:-10000}"
+      X402_MAX_TIMEOUT_SECONDS: "${X402_MAX_TIMEOUT_SECONDS:-300}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4021/health').then(r=>{if(!r.ok) process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  caddy-data:
+  caddy-config:

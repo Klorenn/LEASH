@@ -1,0 +1,15 @@
+/target/
+contracts/**/test_snapshots/
+.soroban/
+.stellar/
+**/*.rs.bk
+.env
+.env.*
+!.env.example
+.DS_Store
+node_modules/
+.pnpm-store/
+dist/
+.next/
+coverage/
+*.log

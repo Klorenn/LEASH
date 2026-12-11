@@ -1,0 +1,10 @@
+{
+  "mcp": {
+    "servers": {
+      "stellar-raven": {
+        "type": "remote",
+        "url": "https://raven.stellar.org/mcp"
+      }
+    }
+  }
+}

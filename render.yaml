@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: leash-testnet
+    runtime: node
+    plan: free
+    buildCommand: npm --prefix apps/web ci && npm --prefix apps/web run build && npm --prefix services/seller ci
+    startCommand: services/seller/node_modules/.bin/tsx deploy/render.mjs
+    healthCheckPath: /api/mode
+    envVars:
+      - key: NODE_VERSION
+        value: "24.24.0"
+      - key: HOST
+        value: "0.0.0.0"
+      - key: LEASH_OWNER_WRITES
+        value: "0"
+      - key: LEASH_ACCOUNT_CONTRACT_ID
+        value: CD6NRNGZA7WSKOI3GVEMKH4FRHOWSY5C3GEAU2D4IQR62SZFDJMHJY6X
+      - key: STELLAR_RPC_URL
+        value: https://soroban-testnet.stellar.org
+      - key: STELLAR_RECIPIENT
+        value: GAP6PPP4J7SGAJB6GRJFJIPA4M7GJ5DRA6UM24ALCRRUU62ESLTJHWCQ
+      - key: RENDER_LEASH_DELIVERY_SECRET
+        generateValue: true

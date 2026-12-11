@@ -1,0 +1,42 @@
+name: Rust
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.1
+          components: rustfmt, clippy
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+      - name: Install the pinned RISC Zero guest toolchain
+        run: |
+          curl -fsSL https://risczero.com/install | bash
+          echo "$HOME/.risc0/bin" >> "$GITHUB_PATH"
+          rzup install rust 1.97.0
+          rzup install r0vm 3.1.0
+      - run: cargo fmt --all --check
+      - run: cargo fmt --manifest-path circuits/policy-guest/Cargo.toml --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+        env:
+          RISC0_SKIP_BUILD: "1"
+      - run: cargo test --locked --workspace
+        env:
+          RISC0_BUILD_LOCKED: "1"
+      - run: cargo build --locked --release --target wasm32v1-none -p risc0-verifier
+      - name: Test the verifier Wasm with the upstream fixture
+        run: cargo test --locked -p risc0-verifier
+        env:
+          LEASH_VERIFIER_TEST_WASM: ${{ github.workspace }}/target/wasm32v1-none/release/risc0_verifier.wasm
+      - run: cargo build --locked --release --target wasm32v1-none -p leash-account
+      - name: Test Leash Account contract Wasm
+        run: cargo test --locked -p leash-account
+        env:
+          LEASH_ACCOUNT_TEST_WASM: ${{ github.workspace }}/target/wasm32v1-none/release/leash_account.wasm
+      - run: scripts/verify-verifier-artifact.sh

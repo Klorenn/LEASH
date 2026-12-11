@@ -1,0 +1,23 @@
+name: JavaScript
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+          cache: npm
+          cache-dependency-path: |
+            apps/web/package-lock.json
+            services/seller/package-lock.json
+      - run: npm ci --prefix apps/web
+      - run: npm run build --prefix apps/web
+      - run: npm run check --prefix apps/web
+      - run: npm ci --prefix services/seller
+      - run: npm run check --prefix services/seller

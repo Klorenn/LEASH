@@ -1,0 +1,13 @@
+{
+  "challenge": {
+    "network": "stellar:testnet",
+    "scheme": "exact",
+    "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    "amount": "10000",
+    "payTo": "GADQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYHA4DQOZPI",
+    "resource": "http://localhost:4021/api/market/market-data",
+    "identifier": "01900000-0000-7000-8000-000000000001",
+    "expiration": 2000000000
+  },
+  "sha256": "59328e23b63d86a3ca4df55259227c166bd1781ac34a7f4c16408e4171e7b3cd"
+}

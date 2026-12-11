@@ -1,0 +1,12 @@
+{$LEASH_DOMAIN} {
+	encode gzip
+
+	@market path /api/market/market-data
+	handle @market {
+		reverse_proxy seller:4021
+	}
+
+	handle {
+		reverse_proxy web:4173
+	}
+}
