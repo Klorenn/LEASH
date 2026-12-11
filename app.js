@@ -566,7 +566,7 @@ async function chainOwnerAction(action, draft) {
 
 function render() {
   const current = routeLocation();
-  const path = current.pathname.replace(/\/$/, '') || '/';
+  const path = current.pathname === '/dashboard.html' ? '/' : current.pathname.replace(/\/$/, '') || '/';
   const [, area, id, ...rest] = path.split('/');
   const section = area ? '/' + area : '/';
   const route = routes.find(([href]) => href === section);
