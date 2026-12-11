@@ -40,11 +40,14 @@ prover="$CARGO_TARGET_DIR/release/leash-agent"
 evidence=$(mktemp "${TMPDIR:-/tmp}/leash-groth16.XXXXXX")
 trap 'rm -f "$evidence"' EXIT
 trap 'exit 1' HUP INT TERM
+start=$(date +%s)
 if [ "$#" -eq 1 ]; then
     "$prover" prove --input "$1" > "$evidence"
 else
     "$prover" prove > "$evidence"
 fi
+printf 'Proof generation took %s seconds (guest execution, STARK and Groth16)\n' \
+    "$(( $(date +%s) - start ))" >&2
 LEASH_GROTH16_EVIDENCE="$evidence" \
     LEASH_EXPECTED_IMAGE_ID=$("$prover" image-id) \
     LEASH_VERIFIER_TEST_WASM="$CARGO_TARGET_DIR/wasm32v1-none/release/risc0_verifier.wasm" \

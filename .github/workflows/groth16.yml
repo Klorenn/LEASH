@@ -23,6 +23,8 @@ jobs:
           echo "$HOME/.risc0/bin" >> "$GITHUB_PATH"
           "$HOME/.risc0/bin/rzup" install rust 1.97.0
           "$HOME/.risc0/bin/rzup" install r0vm 3.1.0
+      - name: Pull the pinned Groth16 prover before timing
+        run: docker pull risczero/risc0-groth16-prover:v2026-10-20.1
       - name: Generate a Leash Groth16 fixture and verify it against Wasm
         run: scripts/prove-groth16.sh > leash-groth16.json
       - uses: actions/upload-artifact@v4
