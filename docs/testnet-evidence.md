@@ -54,3 +54,12 @@ queried the live policy, spending and Reflector quote and generated a local
 STARK for the offer. It stopped before transaction submission when the
 prover returned a STARK instead of the required Groth16 seal. Chrome rendered
 all six dashboard sections with live Testnet data.
+
+## Smart account funding
+
+The agent's Testnet payer received 20 test USDC from the faucet. The payer
+transferred 1 test USDC into the smart account at ledger 6193540.
+[Confirmed funding transaction](https://stellar.expert/explorer/testnet/tx/060e77cafcca6dd74f30c715f55a79434208d763bf889fddc447c475e0afcb97)
+
+This transaction funds the account. Paid x402 content delivery requires a
+separate `execute_payment` transaction using a Groth16 seal for the Leash guest.
