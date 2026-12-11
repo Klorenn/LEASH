@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Leash is a verifiable control layer for AI agents that pay on Stellar.">
+  <meta name="theme-color" content="#0b0e0c">
+  <title>Leash · Verifiable agent payments</title>
+  <link rel="icon" href="./assets/4437977d5b985584.svg">
+  <link rel="stylesheet" href="./landing.css">
+  <script type="module" src="./landing.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="hero">
+    <header class="navigation">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="Leash home"><img src="./assets/4437977d5b985584.svg" alt="">Leash</a>
+        <button class="menu-toggle" type="button" aria-controls="site-navigation" aria-expanded="false" aria-label="Open menu"><img src="./assets/4a042610787e9d30.svg" alt=""></button>
+        <nav id="site-navigation" aria-label="Main navigation">
+          <div class="nav-sections">
+            <a href="#how-it-works">How it works</a>
+            <a href="#policy">Policy</a>
+            <a href="#product">Product</a>
+            <a href="#built-with">Built with</a>
+          </div>
+          <a href="https://github.com/Klorenn/LEASH">GitHub</a>
+          <a class="button" href="./dashboard.html#/demo" data-dashboard="/demo">Open live demo</a>
+        </nav>
+      </div>
+    </header>
+    <div class="wrap hero-content" id="top">
+      <main id="main">
+        <h1>Give agents freedom.<br>Keep them on a Leash.</h1>
+        <p>Leash is a verifiable control layer for AI agents that pay on Stellar. An agent can buy services on its own, but only when a RISC Zero proof shows the payment follows its owner’s rules.</p>
+        <p class="hero-rule">No valid proof, no payment.</p>
+        <div class="actions">
+          <a class="button" href="./dashboard.html#/demo" data-dashboard="/demo"><img src="./assets/e5cbc4fede98be73.svg" alt="">Open live demo</a>
+          <a class="text-link" href="https://github.com/Klorenn/LEASH">View on GitHub <img src="./assets/d5c54ba7d167b1ba.svg" alt=""></a>
+        </div>
+        <small>Hackathon project in progress · Stellar Testnet</small>
+      </main>
+      <img class="hero-wolf" src="./assets/4437977d5b985584.svg" alt="">
+    </div>
+  </div>
+
+  <section class="section problem" aria-labelledby="problem-title">
+    <div class="wrap problem-grid">
+      <picture>
+        <source media="(max-width: 700px)" srcset="./assets/a6afa706f912cd38.png">
+        <img class="collar" loading="lazy" src="./assets/f97cb258fd7d71db.svg" alt="">
+      </picture>
+      <div class="problem-copy">
+        <p class="eyebrow">The problem</p>
+        <h2 id="problem-title">A funded wallet is a blank cheque for an agent.</h2>
+        <p>Rules written in a prompt are not a security boundary. A backend is not enough either, if the agent can reach the private key.</p>
+      </div>
+      <div class="risks">
+        <h3>What can go wrong today</h3>
+        <ul>
+          <li>Spends more than it was authorized to</li>
+          <li>Pays a wrong or malicious recipient</li>
+          <li>Decides on stale prices or data</li>
+          <li>Reuses a valid authorization in another context</li>
+          <li>Gets manipulated through prompts, tools or responses</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="how-it-works" aria-labelledby="how-title">
+    <div class="wrap">
+      <p class="eyebrow">How it works</p>
+      <h2 id="how-title">Leash doesn’t trust what the agent says.<br class="desktop-break"> It checks what the agent can prove.</h2>
+      <p>The agent proposes. RISC Zero proves. The smart account decides. Stellar records.</p>
+      <ol class="steps">
+        <li><img src="./assets/928ff42d7e4295dc.png" alt="" loading="lazy"><h3>The agent proposes</h3><p>Gets an x402 payment request and builds a PaymentIntent: asset, recipient, amount and request.</p><small>PaymentIntent</small></li>
+        <li><img src="./assets/1094d2a1cdfc8e1f.png" alt="" loading="lazy"><h3>RISC Zero proves</h3><p>Runs the owner’s policy and generates a proof that this exact payment complies.</p><small>Proof + journal</small></li>
+        <li><img src="./assets/574557f5ef641b6b.png" alt="" loading="lazy"><h3>The smart account decides</h3><p>Verifies the proof on Soroban and checks nonce, expiry, live budget, oracle and permissions.</p><small>execute_payment</small></li>
+        <li><img src="./assets/c689ecce512a4fa3.png" alt="" loading="lazy"><h3>Stellar records</h3><p>Executes the payment or rejects the transaction. Confirmed payments are recorded on-chain.</p><small>Transaction + events</small></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="policy" aria-labelledby="policy-title">
+    <div class="wrap policy-grid">
+      <div class="policy-copy">
+        <p class="eyebrow">Policy</p>
+        <h2 id="policy-title">One policy. Enforced on-chain.</h2>
+        <p>“Spend up to 50 USDC a day, only with approved providers, and only while the price rule defined through Reflector still holds.”</p>
+        <dl class="rows">
+          <div><dt>Daily limit</dt><dd>50.00 USDC</dd></div>
+          <div><dt>Recipients</dt><dd>Approved providers only</dd></div>
+          <div><dt>Price rule</dt><dd>XLM drop ≤ 10% vs owner reference</dd></div>
+          <div><dt>Proof</dt><dd>Expires · single use</dd></div>
+        </dl>
+      </div>
+      <div class="scenarios">
+        <h3>Demo scenarios</h3>
+        <dl class="rows">
+          <div><dt>Valid payment</dt><dd class="pending">Pending on Testnet</dd></div>
+          <div><dt>Unapproved provider</dt><dd class="blocked">Blocked in simulation</dd></div>
+          <div><dt>Daily limit exceeded</dt><dd class="blocked">Blocked in simulation</dd></div>
+          <div><dt>Price rule not met</dt><dd class="blocked">Blocked in local tests</dd></div>
+          <div><dt>Proof reused</dt><dd class="blocked">Blocked in local tests</dd></div>
+        </dl>
+      </div>
+      <img class="tag" src="./assets/02a1a48972635b3c.png" alt="" loading="lazy">
+    </div>
+  </section>
+
+  <section class="section" id="product" aria-labelledby="product-title">
+    <div class="wrap">
+      <p class="eyebrow">Product</p>
+      <h2 id="product-title">See every decision, and why.</h2>
+      <p>Balance, budget, proofs and the reason behind approved or blocked payments, in one place.</p>
+      <a class="preview" href="./dashboard.html" data-dashboard="/dashboard.html" aria-label="Open the Leash Testnet dashboard">
+        <picture>
+          <source media="(max-width: 700px)" srcset="./assets/5317e0d2c8d52611.png">
+          <img src="./assets/29a454b86295ca7d.png" alt="Leash dashboard preview with example data" loading="lazy">
+        </picture>
+      </a>
+      <small class="preview-caption">Dashboard preview with example data</small>
+    </div>
+  </section>
+
+  <section class="stack-section" id="built-with" aria-label="Built with">
+    <div class="wrap">
+      <p class="eyebrow">Built with</p>
+      <div class="stack-logos">
+        <a href="https://stellar.org/"><img src="./assets/0ef6ff7db818a10b.png" alt="Stellar" loading="lazy"></a>
+        <a href="https://www.risczero.com/"><img src="./assets/781ff87f938bdabe.png" alt="RISC Zero" loading="lazy"></a>
+        <a href="https://reflector.network/"><img src="./assets/ea98b8abf3358971.png" alt="Reflector" loading="lazy"></a>
+        <a href="https://www.x402.org/"><img src="./assets/df5d43182a4ad6f7.png" alt="x402" loading="lazy"></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta" aria-labelledby="cta-title">
+    <div class="wrap cta-inner">
+      <picture class="cta-wolf">
+        <source media="(max-width: 700px)" srcset="./assets/a431887ed028c20b.svg">
+        <img src="./assets/49fd1aae6f74644a.svg" alt="" loading="lazy">
+      </picture>
+      <div class="cta-copy">
+        <h2 id="cta-title">Give your agent a budget, not a blank cheque.</h2>
+        <div class="actions">
+          <a class="button" href="./dashboard.html#/demo" data-dashboard="/demo"><img src="./assets/e5cbc4fede98be73.svg" alt="">Open live demo</a>
+          <a class="text-link" href="https://github.com/Klorenn/LEASH#readme">Read the README <img src="./assets/d5c54ba7d167b1ba.svg" alt=""></a>
+        </div>
+      </div>
+    </div>
+  </section>
+  <footer>
+    <div class="forest" aria-hidden="true">
+      <picture>
+        <source media="(max-width: 700px)" srcset="./assets/6f2ec709dfe7b3a8.svg">
+        <img src="./assets/0a212567ecf04b2c.svg" alt="" loading="lazy">
+      </picture>
+    </div>
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="Leash home"><img src="./assets/4437977d5b985584.svg" alt="">Leash</a>
+        <p>A verifiable control layer for AI agents that pay on Stellar.</p>
+        <div class="footer-icons">
+          <a href="https://github.com/Klorenn/LEASH" aria-label="Leash on GitHub"><img src="./assets/dca8ea2dc707147b.svg" alt=""></a>
+          <a href="https://stellar.expert/explorer/testnet/contract/CD6NRNGZA7WSKOI3GVEMKH4FRHOWSY5C3GEAU2D4IQR62SZFDJMHJY6X" aria-label="Leash contract on Stellar Expert"><img src="./assets/9304b7a80754072f.svg" alt=""></a>
+        </div>
+      </div>
+      <div><h3>Product</h3><a href="./dashboard.html#/demo" data-dashboard="/demo">Live demo</a><a href="./dashboard.html" data-dashboard="/dashboard.html">Overview</a><a href="./dashboard.html#/policies" data-dashboard="/policies">Policies</a></div>
+      <div><h3>Developers</h3><a href="https://github.com/Klorenn/LEASH">GitHub</a><a href="https://github.com/Klorenn/LEASH#readme">Docs / README</a><a href="https://github.com/Klorenn/LEASH/blob/main/docs/testnet-evidence.md">Contracts on Testnet</a></div>
+      <div><h3>Project</h3><a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail">Stellar Hacks: Full Orbit</a><a href="https://github.com/Klorenn/LEASH/graphs/contributors">Team</a></div>
+      <div class="footer-meta"><small>Hackathon project in progress · Stellar Testnet with test funds</small><small>© 2026 Leash · Built on Stellar</small></div>
+    </div>
+  </footer>
+</body>
+</html>

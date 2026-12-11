@@ -2,7 +2,7 @@ FROM node:24.24.0-bookworm-slim AS web-build
 WORKDIR /app
 COPY apps/web/package*.json ./
 RUN npm ci
-COPY apps/web/index.html apps/web/styles.css apps/web/app.js apps/web/server.mjs apps/web/stellar.mjs apps/web/wallet.js ./
+COPY apps/web/index.html apps/web/styles.css apps/web/app.js apps/web/server.mjs apps/web/stellar.mjs apps/web/wallet.js apps/web/landing.html apps/web/landing.css apps/web/landing.js ./
 COPY apps/web/assets ./assets
 RUN npm run build && npm prune --omit=dev
 

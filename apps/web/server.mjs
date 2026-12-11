@@ -71,6 +71,9 @@ const files = {
   'index.html': 'text/html; charset=utf-8',
   'app.js': 'text/javascript; charset=utf-8',
   'styles.css': 'text/css; charset=utf-8',
+  'landing.css': 'text/css; charset=utf-8',
+  'landing.js': 'text/javascript; charset=utf-8',
+  'landing.html': 'text/html; charset=utf-8',
   'dist/wallet.js': 'text/javascript; charset=utf-8',
 };
 
@@ -86,10 +89,10 @@ export function startDashboard({ market, readOnlyOrigin } = {}) {
       }
       return api(request, response, path);
     }
-    const asset = path.match(/^\/assets\/([a-f0-9]{16}\.(svg|jpg)|[a-z-]+\.woff2)$/);
-    const script = path.slice(1);
+    const asset = path.match(/^\/assets\/([a-f0-9]{16}\.(svg|jpg|png)|[a-z-]+\.woff2)$/);
+    const script = path === '/landing' ? 'landing.html' : path.slice(1);
     const file = asset ? path.slice(1) : Object.hasOwn(files, script) ? script : 'index.html';
-    const type = asset ? { svg: 'image/svg+xml', jpg: 'image/jpeg' }[asset[2]] ?? 'font/woff2' : files[file];
+    const type = asset ? { svg: 'image/svg+xml', jpg: 'image/jpeg', png: 'image/png' }[asset[2]] ?? 'font/woff2' : files[file];
     try {
       const content = await readFile(new URL(file, import.meta.url));
       response.writeHead(200, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff' });
