@@ -86,7 +86,7 @@ main { max-width: 1620px; padding: 32px 40px 48px; margin: auto; display: grid; 
 .stack.compact { gap: 8px; margin-top: 16px; }
 .hero {
   min-height: 264px; padding: 32px;
-  background: var(--panel) url('/assets/9bafae1bf6fcbf81.jpg') center / cover no-repeat;
+  background: var(--panel) url('./assets/9bafae1bf6fcbf81.jpg') center / cover no-repeat;
 }
 .hero h2 { font-size: 20px; line-height: 28px; margin: 8px 0; }
 .hero p { color: var(--secondary); }
@@ -194,7 +194,7 @@ pre { max-width: 100%; margin: 12px 0 0; border: 1px solid var(--line); border-r
   .heading .pill { margin-left: 8px; }
   .heading p { font-size: 12px; }
   .heading > .danger, .hero + .agent-card { display: none; }
-  .hero { min-height: 240px; padding: 20px; background-image: url('/assets/380d05514c0883ea.jpg'); }
+  .hero { min-height: 240px; padding: 20px; background-image: url('./assets/380d05514c0883ea.jpg'); }
   .hero h2 { font-size: 16px; line-height: 24px; }
   .hero > p { display: none; }
   .hero progress { width: 100%; }
@@ -236,14 +236,14 @@ pre { max-width: 100%; margin: 12px 0 0; border: 1px solid var(--line); border-r
 }
 @font-face {
   font-family: Inter;
-  src: url('/assets/inter.woff2') format('woff2');
+  src: url('./assets/inter.woff2') format('woff2');
   font-style: normal;
   font-weight: 400 600;
   font-display: swap;
 }
 @font-face {
   font-family: 'JetBrains Mono';
-  src: url('/assets/jetbrains-mono.woff2') format('woff2');
+  src: url('./assets/jetbrains-mono.woff2') format('woff2');
   font-style: normal;
   font-weight: 400 500;
   font-display: swap;

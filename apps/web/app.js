@@ -1,3 +1,8 @@
+const pagesApi = document.querySelector('meta[name="leash-api"]')?.content;
+const appAssetPath = new URL('./assets/', import.meta.url).pathname;
+const routeLocation = () => pagesApi
+  ? new URL(location.hash.slice(1) || '/', location.origin)
+  : location;
 const assets = {
   logo: '4437977d5b985584', overview: 'b8e803afdc468628',
   agents: '1933995b75d10390', policies: '12ef7dd48a0f8573',
@@ -58,7 +63,7 @@ let noticeTimer;
 const escape = value => String(value).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
-const icon = name => `<span class="icon" aria-hidden="true"><img src="/assets/${assets[name]}.svg" alt=""></span>`;
+const icon = name => `<span class="icon" aria-hidden="true"><img src="${appAssetPath}${assets[name]}.svg" alt=""></span>`;
 const mono = value => `<span class="mono">${escape(value)}</span>`;
 const status = (label, tone = 'good') => `<span class="pill ${tone}">${assets[tone] ? icon(tone) : ''}${label}</span>`;
 const paymentStatus = payment => status(payment.status, payment.reason ? 'bad' : 'good');
@@ -133,7 +138,7 @@ function overview() {
   if (page.query.get('state') === 'loading') return overviewLoading(title);
   return `${title}
     <div class="split overview-top">
-      <section class="panel hero"><img class="hero-mark" src="/assets/4437977d5b985584.svg" alt="">${status('Agent active')}<h2>${agent} is on a Leash</h2><p>No valid proof, no payment.</p>
+      <section class="panel hero"><img class="hero-mark" src="${appAssetPath}4437977d5b985584.svg" alt="">${status('Agent active')}<h2>${agent} is on a Leash</h2><p>No valid proof, no payment.</p>
         <div class="hero-spend mono"><strong>20.00</strong> / 50.00 USDC today</div>
         <progress value="20" max="50" aria-label="Daily spending"></progress>
         <small>Resets in 9 h 58 m · 3 providers approved<span class="desktop-only"> · Last proof 14:02 UTC</span></small>
@@ -178,7 +183,7 @@ function paymentResults(list) {
   const summary = list.length ? `${list.length} payments · ${executed.length} executed · ${list.length - executed.length} rejected · ${amount(executed.reduce((sum, p) => sum + p.amount, 0))} moved` : '0 payments · 0.00 USDC moved';
   if (!list.length) {
     return `<section class="panel"><h2 class="table-title">${summary}</h2><div class="empty">
-      <img src="/assets/ec69542e057aa236.jpg" alt=""><h2>No payments yet</h2>
+      <img src="${appAssetPath}ec69542e057aa236.jpg" alt=""><h2>No payments yet</h2>
       <p>When your agent proposes a payment, it appears here with its proof and the on-chain outcome.</p>
       <a class="button primary" href="/demo">Run a demo scenario</a>${button('Clear filters', 'clear-filters', 'quiet')}
     </div></section>`;
@@ -259,7 +264,7 @@ function agentDetail(revoked) {
   const tab = page.query.get('tab') || 'overview';
   const tabsBar = `<nav class="tabs" aria-label="Agent details">${tabs.map(label => {
     const key = label.toLowerCase();
-    return `<a href="${location.pathname}?tab=${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</a>`;
+    return `<a href="${routeLocation().pathname}?tab=${key}" ${tab === key ? 'aria-current="page"' : ''}>${label}</a>`;
   }).join('')}</nav>`;
   const actions = revoked ? '' : '<div class="actions">' + button('Pause agent', 'owner-required', '', 'pause') + button('Revoke agent', 'owner-required', 'danger') + '</div>';
   const views = {
@@ -392,7 +397,7 @@ let walletAddress = '';
 let ownerBusy = false;
 
 async function apiRequest(path, body) {
-  const response = await fetch('/api/' + path, {
+  const response = await fetch((pagesApi || '') + '/api/' + path, {
     cache: 'no-store',
     signal: AbortSignal.timeout(25000),
     ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
@@ -408,7 +413,7 @@ async function refreshChain() {
     if (liveMode === null) {
       const mode = await apiRequest('mode');
       liveMode = mode.mode;
-      ownerWrites = mode.ownerWrites === true;
+      ownerWrites = !pagesApi && mode.ownerWrites === true;
     }
     if (liveMode === 'testnet') chainSnapshot = await apiRequest('snapshot');
   } catch (error) {
@@ -560,11 +565,12 @@ async function chainOwnerAction(action, draft) {
 }
 
 function render() {
-  const path = location.pathname.replace(/\/$/, '') || '/';
+  const current = routeLocation();
+  const path = current.pathname.replace(/\/$/, '') || '/';
   const [, area, id, ...rest] = path.split('/');
   const section = area ? '/' + area : '/';
   const route = routes.find(([href]) => href === section);
-  page = { section, label: route?.[1] || 'Page not found', query: new URLSearchParams(location.search) };
+  page = { section, label: route?.[1] || 'Page not found', query: new URLSearchParams(current.search) };
   let content;
   if (!rest.length) {
     if (path === '/') content = overview();
@@ -598,6 +604,11 @@ function render() {
   if (liveMode === null && !chainError) content = '<p role="status">Loading Leash…</p>';
   document.title = (page.detail || page.label) + ' · Leash';
   app.innerHTML = shell(content || notFound());
+  if (pagesApi) {
+    for (const anchor of app.querySelectorAll('a[href^="/"]')) {
+      anchor.setAttribute('href', '#' + anchor.getAttribute('href'));
+    }
+  }
   const form = document.querySelector('#policy-form');
   if (form) updatePolicy(form);
 }
@@ -710,5 +721,12 @@ document.addEventListener('keydown', event => {
     document.querySelector('.menu-button').focus();
   }
 });
+if (pagesApi) {
+  window.addEventListener('hashchange', () => {
+    menuOpen = false;
+    render();
+    window.scrollTo(0, 0);
+  });
+}
 render();
 void refreshChain();

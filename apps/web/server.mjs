@@ -74,11 +74,18 @@ const files = {
   'dist/wallet.js': 'text/javascript; charset=utf-8',
 };
 
-export function startDashboard({ market } = {}) {
+export function startDashboard({ market, readOnlyOrigin } = {}) {
   const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname;
     if (market && path === '/api/market/market-data') return market(request, response);
-    if (path.startsWith('/api/')) return api(request, response, path);
+    if (path.startsWith('/api/')) {
+      if (!ownerWrites && readOnlyOrigin && request.method === 'GET' &&
+        ['/api/mode', '/api/snapshot'].includes(path) && request.headers.origin === readOnlyOrigin) {
+        response.setHeader('Access-Control-Allow-Origin', readOnlyOrigin);
+        response.setHeader('Vary', 'Origin');
+      }
+      return api(request, response, path);
+    }
     const asset = path.match(/^\/assets\/([a-f0-9]{16}\.(svg|jpg)|[a-z-]+\.woff2)$/);
     const script = path.slice(1);
     const file = asset ? path.slice(1) : Object.hasOwn(files, script) ? script : 'index.html';

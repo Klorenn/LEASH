@@ -14,4 +14,4 @@ const config = loadSellerConfig({
   LEASH_DELIVERY_KEY: createHash('sha256').update(secret).digest('hex'),
 });
 const { app } = await createSeller(config);
-startDashboard({ market: app });
+startDashboard({ market: app, readOnlyOrigin: 'https://klorenn.github.io' });
