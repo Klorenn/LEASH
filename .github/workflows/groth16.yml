@@ -18,6 +18,8 @@ jobs:
           targets: wasm32v1-none
       - uses: Swatinem/rust-cache@v2
       - name: Install pinned RISC Zero tools
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL https://risczero.com/install | bash
           echo "$HOME/.risc0/bin" >> "$GITHUB_PATH"

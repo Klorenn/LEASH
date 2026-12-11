@@ -3,9 +3,11 @@ import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { BASE_FEE, Contract, Networks, StrKey, TransactionBuilder, rpc, xdr } from '../apps/web/node_modules/@stellar/stellar-sdk/lib/esm/index.js';
 
-const [verifier, identity, mode, ...extra] = process.argv.slice(2);
-if (extra.length || !StrKey.isValidContract(verifier || '') || !identity || (mode && mode !== '--send')) {
-  throw new Error('Usage: node scripts/verify-testnet-verifier.mjs VERIFIER_C_ADDRESS SOURCE_IDENTITY [--send]');
+const [verifier, identity, mode, proofFile, ...extra] = process.argv.slice(2);
+const usesProofFile = mode === '--proof' && proofFile;
+if (extra.length || !StrKey.isValidContract(verifier || '') || !identity ||
+  !(usesProofFile || (!proofFile && (!mode || mode === '--send')))) {
+  throw new Error('Usage: node scripts/verify-testnet-verifier.mjs VERIFIER_C_ADDRESS SOURCE_IDENTITY [--send | --proof FILE]');
 }
 
 const server = new rpc.Server(process.env.STELLAR_RPC_URL || 'https://soroban-testnet.stellar.org', { timeout: 15_000 });
@@ -19,9 +21,15 @@ function fixture(name, length) {
   if (bytes.length !== length) throw new Error('Unexpected fixture data length');
   return bytes;
 }
-const seal = fixture('TEST_SEAL', 260);
-const image = fixture('TEST_IMAGE_ID', 32);
-const digest = createHash('sha256').update(fixture('TEST_JOURNAL', 21)).digest();
+const proof = usesProofFile ? JSON.parse(await readFile(proofFile, 'utf8')) : null;
+if (usesProofFile && !(/^e71e6620[0-9a-f]{512}$/.test(proof?.seal) &&
+  /^[0-9a-f]{64}$/.test(proof.image_id) && /^[0-9a-f]{820}$/.test(proof.journal))) {
+  throw new Error('Expected a Leash Groth16 envelope');
+}
+const seal = proof ? Buffer.from(proof.seal, 'hex') : fixture('TEST_SEAL', 260);
+const image = proof ? Buffer.from(proof.image_id, 'hex') : fixture('TEST_IMAGE_ID', 32);
+const journal = proof ? Buffer.from(proof.journal, 'hex') : fixture('TEST_JOURNAL', 21);
+const digest = createHash('sha256').update(journal).digest();
 const altered = Buffer.from(digest);
 altered[0] ^= 1;
 
@@ -33,12 +41,14 @@ function invoke(account, journal) {
 
 const positive = invoke(await server.getAccount(source), digest);
 const valid = await server.simulateTransaction(positive);
-if (!rpc.Api.isSimulationSuccess(valid)) throw new Error('Valid upstream proof rejected: ' + valid.error);
+if (!rpc.Api.isSimulationSuccess(valid)) throw new Error('Valid proof rejected: ' + valid.error);
 const invalid = await server.simulateTransaction(invoke(await server.getAccount(source), altered));
-if (!rpc.Api.isSimulationError(invalid)) throw new Error('Altered upstream journal accepted');
+if (!rpc.Api.isSimulationError(invalid) || !invalid.error.includes('Error(Contract, #0)')) {
+  throw new Error('Altered journal was not rejected with the expected verifier error');
+}
 const resources = valid.transactionData.build().resources;
 const evidence = {
-  network: 'stellar:testnet', verifier, fixture: 'RISC Zero 3.1 upstream', image: image.toString('hex'),
+  network: 'stellar:testnet', verifier, fixture: proof ? 'Leash guest' : 'RISC Zero 3.1 upstream', image: image.toString('hex'),
   selector: seal.subarray(0, 4).toString('hex'), sealBytes: seal.length, validSimulationLedger: valid.latestLedger,
   invalidSimulationLedger: invalid.latestLedger, invalidSimulationError: invalid.error.split('\n')[0],
   minResourceFee: valid.minResourceFee,

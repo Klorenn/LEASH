@@ -63,3 +63,13 @@ transferred 1 test USDC into the smart account at ledger 6193540.
 
 This transaction funds the account. Paid x402 content delivery requires a
 separate `execute_payment` transaction using a Groth16 seal for the Leash guest.
+
+## Leash guest verification
+
+[GitHub Actions](https://github.com/Klorenn/LEASH/actions/runs/48780605946)
+generated a 260-byte Groth16 seal for Leash guest image
+`ee179e9050d9b91e060b6d40a288d021de59566a5d38530a14492819c690fe3b`.
+At ledger 6193797, the deployed verifier accepted the proof in simulation
+and rejected an altered journal with contract error 0. The simulation
+reported 34,302,956 instructions. The deployed smart account still pins the
+different guest image listed above. This verification does not spend funds.

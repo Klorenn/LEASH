@@ -2,7 +2,7 @@ use leash_policy_core::{
     AddressBytes, OracleSnapshot, PaymentIntent, Policy, PolicyInput, ProofJournal, X402Challenge,
     action_hash, domain_separator, evaluate, network_id, policy_hash, x402_challenge_hash,
 };
-use risc0_zkvm::{ExecutorEnv, ProverOpts, Receipt, default_prover};
+use risc0_zkvm::{ExecutorEnv, ProverOpts, Receipt, compute_image_id, default_prover, sha::Digest};
 
 include!(concat!(env!("OUT_DIR"), "/methods.rs"));
 
@@ -12,16 +12,22 @@ pub struct ExecutionReport {
 }
 
 pub fn execute_policy(input: &PolicyInput) -> Result<ExecutionReport, Box<dyn std::error::Error>> {
-    execute_guest(input, &ProverOpts::default())
+    execute_guest(
+        input,
+        &ProverOpts::default(),
+        POLICY_GUEST_ELF,
+        POLICY_GUEST_ID.into(),
+    )
 }
 
-pub fn execute_policy_with_opts(
+pub fn execute_policy_with_guest(
     input: &PolicyInput,
     opts: &ProverOpts,
+    guest: &[u8],
 ) -> Result<ExecutionReport, Box<dyn std::error::Error>> {
     let expected =
         evaluate(input).map_err(|reason| format!("policy rejected input: {reason:?}"))?;
-    let report = execute_guest(input, opts)?;
+    let report = execute_guest(input, opts, guest, compute_image_id(guest)?)?;
     if report.journal != expected {
         return Err("guest journal differs from the locally accepted payment".into());
     }
@@ -31,12 +37,12 @@ pub fn execute_policy_with_opts(
 fn execute_guest(
     input: &PolicyInput,
     opts: &ProverOpts,
+    guest: &[u8],
+    image_id: Digest,
 ) -> Result<ExecutionReport, Box<dyn std::error::Error>> {
     let env = ExecutorEnv::builder().write(input)?.build()?;
-    let receipt = default_prover()
-        .prove_with_opts(env, POLICY_GUEST_ELF, opts)?
-        .receipt;
-    receipt.verify(POLICY_GUEST_ID)?;
+    let receipt = default_prover().prove_with_opts(env, guest, opts)?.receipt;
+    receipt.verify(image_id)?;
 
     let journal = ProofJournal::decode(&receipt.journal.bytes)
         .ok_or("guest returned an invalid Proof Journal v1")?;

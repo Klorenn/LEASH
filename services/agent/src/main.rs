@@ -1,17 +1,32 @@
-use std::{error::Error, fs::File, io};
+use std::{borrow::Cow, error::Error, fs::File, io};
 
-use leash_agent::{POLICY_GUEST_ID, demo_input, execute_policy, execute_policy_with_opts};
-use leash_policy_core::PolicyInput;
-use risc0_zkvm::{
-    InnerReceipt, ProverOpts,
-    sha::{Digest, Digestible},
+use leash_agent::{
+    POLICY_GUEST_ELF, POLICY_GUEST_ID, demo_input, execute_policy, execute_policy_with_guest,
 };
+use leash_policy_core::PolicyInput;
+use risc0_zkvm::{InnerReceipt, ProverOpts, compute_image_id, sha::Digestible};
 use serde::Serialize;
 
 const HELP: &str = "Usage: leash-agent [image-id | demo-input | prove [--input PATH|-] [--stark]]";
 const GROTH16_SELECTOR: [u8; 4] = [0xe7, 0x1e, 0x66, 0x20];
 const GROTH16_PROOF_LEN: usize = 256;
 const MAX_INPUT_BYTES: usize = 65_536;
+const MAX_GUEST_BYTES: u64 = 4 * 1024 * 1024;
+
+fn read_guest() -> Result<Cow<'static, [u8]>, Box<dyn Error>> {
+    use io::Read as _;
+    let Some(path) = std::env::var_os("LEASH_GUEST_BIN") else {
+        return Ok(Cow::Borrowed(POLICY_GUEST_ELF));
+    };
+    let mut guest = Vec::new();
+    File::open(path)?
+        .take(MAX_GUEST_BYTES + 1)
+        .read_to_end(&mut guest)?;
+    if guest.len() as u64 > MAX_GUEST_BYTES {
+        return Err("guest binary exceeds 4 MiB".into());
+    }
+    Ok(Cow::Owned(guest))
+}
 
 #[derive(Serialize)]
 struct Evidence {
@@ -69,7 +84,9 @@ fn prove(args: &[String]) -> Result<(), Box<dyn Error>> {
     }
 
     let input = read_input(path)?;
-    let report = execute_policy_with_opts(&input, &opts)?;
+    let guest = read_guest()?;
+    let image_id = compute_image_id(&guest)?;
+    let report = execute_policy_with_guest(&input, &opts, &guest)?;
     let (kind, seal) = match &report.receipt.inner {
         InnerReceipt::Groth16(groth16) if !stark => {
             if groth16.seal.len() != GROTH16_PROOF_LEN {
@@ -91,7 +108,7 @@ fn prove(args: &[String]) -> Result<(), Box<dyn Error>> {
 
     let evidence = Evidence {
         kind,
-        image_id: hex::encode(Digest::from(POLICY_GUEST_ID).as_bytes()),
+        image_id: hex::encode(image_id.as_bytes()),
         journal: hex::encode(&report.receipt.journal.bytes),
         journal_digest: hex::encode(report.receipt.journal.digest().as_bytes()),
         seal,
@@ -104,7 +121,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("image-id") if args.len() == 1 => {
-            println!("{}", hex::encode(Digest::from(POLICY_GUEST_ID).as_bytes()));
+            println!(
+                "{}",
+                hex::encode(compute_image_id(&read_guest()?)?.as_bytes())
+            );
         }
         Some("demo-input") if args.len() == 1 => {
             println!("{}", serde_json::to_string(&demo_input())?);

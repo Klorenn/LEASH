@@ -57,3 +57,9 @@ signing key stay local. The remote host sees the input it proves. GitHub
 Actions is suitable for the standalone fixture check. Use a ready prover host
 for a live purchase because the quote and challenge can expire while a CI
 job waits or builds.
+
+If the prover host and deployment host build different guest images, use
+`LEASH_GUEST_BIN` to select the already approved RISC Zero program binary.
+Run `leash-agent image-id` with the same setting before proving. The verifier
+still checks the resulting proof against the account's registered image ID.
+Keep build artifacts with local source paths out of public releases.
