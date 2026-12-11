@@ -98,3 +98,10 @@ Build the account with `stellar contract build --locked --package leash-account 
 Install the prover with `npm --prefix circuits/policy-noir ci`, point the buyer
 at the active seller and account, and set `LEASH_PROVER_MODE=noir` to select the
 Node prover. In this build the `image_id` field carries the verification-key digest.
+
+Render Free then served a new challenge for the Noir account. The buyer paid
+another 0.001 test USDC at ledger 6195352. Render returned the resource
+with HTTP 200 and recovered it from the same receipt on retry. The public
+dashboard listed both payment hashes and 0.008 USDC remaining. The buyer
+and its signing key ran locally for these tests.
+[Public seller payment](https://stellar.expert/explorer/testnet/tx/59a046065d4550d65b5bf81b7002038046a3bc072da13f1c5862cf11d8cb1e9f)

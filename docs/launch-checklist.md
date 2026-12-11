@@ -25,19 +25,14 @@ resultados de simulación.
 - [x] **Probar la vinculación del journal en el verificador aislado.** La prueba de Noir vincula los 410 bytes del journal. Testnet aceptó la prueba válida y rechazó el cambio de un byte del hash de la acción. La simulación presupuestó 90.290.749 instrucciones. [Resultado y reproducción](noir-benchmark.md)
 - [x] **Validar Noir en la smart account de Testnet.** La cuenta reconstruye los inputs públicos desde sus datos autenticados y confirmó un pago de 0,001 USDC con el seller local. [Transacción confirmada](https://stellar.expert/explorer/testnet/tx/2f42d3ab955e225e46695af6c6168a62e510f77a347730c593dc9ec6a07f26ac)
 - [x] **Reintentar la entrega local.** El buyer recuperó la respuesta para el mismo hash usando el recibo guardado.
-- [ ] **Validar el prover contra la cuenta actual.** Generar una prueba con el binario exacto o una compilación que reproduzca su `IMAGE_ID` y comprobar la coincidencia con `config.image_id`. Si no se puede reproducir o distribuir adecuadamente ese binario, decidir si conviene migrar la cuenta y su saldo de prueba.
-- [ ] **Conectar el runner al buyer.** El runner recibe la entrada de política y devuelve la prueba. La clave del agente y la firma permanecen en el entorno del buyer. Registrar el tiempo desde la solicitud x402 hasta la confirmación.
-- [ ] **Ejecutar y confirmar un pago real.** Pedir un reto nuevo al seller público, generar el sello para ese reto, simular y firmar el pago, enviarlo y guardar el hash, ledger, monto y evento `payment_executed`.
-- [ ] **Confirmar la entrega y la recuperación.** El seller debe devolver HTTP 200 y `PAYMENT-RESPONSE.success` contra ese mismo hash. Reintentar con el recibo guardado y comprobar que conserva el hash y que el saldo solo se debita una vez.
-
-La validación en Soroban define si se puede continuar con Noir. En el primer
-pago, registrar cuánto tiempo consumen la cola, la prueba, el traslado y la
-confirmación.
+- [x] **Conectar el prover Noir al buyer.** Node genera la prueba y el buyer conserva la firma. El contrato verifica el digest de la clave y reconstruye los inputs públicos.
+- [x] **Ejecutar el pago contra Render.** La prueba se generó para el reto del seller público. El pago de 0,001 USDC de prueba se confirmó en el ledger 6195352. [Transacción confirmada](https://stellar.expert/explorer/testnet/tx/59a046065d4550d65b5bf81b7002038046a3bc072da13f1c5862cf11d8cb1e9f)
+- [x] **Confirmar entrega y recuperación en Render.** El seller devolvió HTTP 200 con `PAYMENT-RESPONSE.success`. Recuperar el recurso conservó el hash y el saldo quedó en 0,008 USDC de prueba tras los dos pagos.
 
 ## Prioridad 2 · Demo pública y entrega
 
-- [ ] **Mostrar un pago confirmado en la web.** El dashboard debe listar el evento real y enlazar el hash a Stellar Expert. La landing debe reflejar el estado comprobado.
-- [ ] **Probar un rechazo y un replay contra el flujo financiado.** Registrar el código, la evidencia de Testnet y el saldo antes y después. Si se usa simulación, mostrarla como tal.
+- [x] **Mostrar los pagos confirmados en la web.** El dashboard público lista los dos eventos. La landing enlaza a la cuenta Noir.
+- [x] **Probar el replay contra el flujo financiado.** En Testnet, la simulación del primer pago con una secuencia nueva devolvió código 15 (`NonceUsed`).
 - [ ] **Si la demo debe iniciar pagos desde la web**, conectar un disparador autorizado al buyer y al prover. Comprobar que se puede ejecutar con el Mac apagado y sin exponer la clave del agente. La URL pública actual muestra la actividad de Testnet en modo de solo lectura.
 - [ ] **Repetir el flujo desde un checkout limpio** y dejar comandos, versiones, `IMAGE_ID`, direcciones y transacciones en un solo lugar.
 - [ ] **Preparar la entrega de hackathon.** Revisar enlaces y CI, grabar el recorrido con evidencia y verificar la submission antes del cierre.
