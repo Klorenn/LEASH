@@ -394,6 +394,7 @@ let liveMode = null;
 let ownerWrites = false;
 let chainSnapshot;
 let chainError;
+let chainRequest = 0;
 let walletAddress = '';
 let ownerBusy = false;
 let paymentPreparation = null;
@@ -414,19 +415,40 @@ async function apiRequest(path, body) {
 }
 
 async function refreshChain() {
+  const requestId = ++chainRequest;
   chainError = '';
-  try {
-    if (liveMode === null) {
-      const mode = await apiRequest('mode');
-      liveMode = mode.mode;
-      ownerWrites = !pagesApi && mode.ownerWrites === true;
+  const loadingTimer = setTimeout(() => {
+    if (requestId === chainRequest && !chainSnapshot) {
+      chainError = 'The Testnet dashboard is taking longer than expected. Check your connection and retry.';
+      render();
     }
-    if (liveMode === 'testnet') chainSnapshot = await apiRequest('snapshot');
+  }, 12_000);
+  try {
+    let mode = liveMode;
+    if (mode === null) {
+      const response = await apiRequest('mode');
+      mode = response.mode;
+      if (requestId === chainRequest) {
+        liveMode = mode;
+        ownerWrites = !pagesApi && response.ownerWrites === true;
+      }
+    }
+    if (mode === 'testnet') {
+      const snapshot = await apiRequest('snapshot');
+      if (requestId === chainRequest) {
+        chainSnapshot = snapshot;
+        chainError = '';
+      }
+    }
   } catch (error) {
-    chainSnapshot = null;
-    chainError = error.message;
+    if (requestId === chainRequest) {
+      chainSnapshot = null;
+      chainError = error instanceof Error ? error.message : 'Could not load Stellar Testnet';
+    }
+  } finally {
+    clearTimeout(loadingTimer);
   }
-  render();
+  if (requestId === chainRequest) render();
 }
 
 const truncate = value => value ? value.slice(0, 4) + '…' + value.slice(-4) : '—';
@@ -780,7 +802,8 @@ function render() {
     if (path === '/settings') content = settings();
   }
   if (liveMode === 'testnet' || chainError) content = liveContent(section, id);
-  if (liveMode === null && !chainError) content = '<p role="status">Loading Leash…</p>';
+  if (liveMode === null && !chainError) content = '<p role="status">Loading Leash…</p>' +
+    button('Retry Testnet', 'refresh-chain', 'primary');
   document.title = (page.detail || page.label) + ' · Leash';
   app.innerHTML = shell(content || notFound());
   if (pagesApi) {
