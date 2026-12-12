@@ -80,7 +80,8 @@ const files = {
 export function startDashboard({ market, readOnlyOrigin } = {}) {
   const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname;
-    if (market && (path === '/api/market/market-data' || path === '/api/leash/prepare' || path === '/api/leash/submit')) {
+    if (market && (path === '/api/market/market-data' || path === '/api/leash/prepare' ||
+      path === '/api/leash/submit' || path === '/api/leash/deliver')) {
       return market(request, response);
     }
     if (path.startsWith('/api/')) {

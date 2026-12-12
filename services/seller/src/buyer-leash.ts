@@ -502,6 +502,7 @@ export async function prepareNoirPayment(agentAddress: string, challengeOffer?: 
     xdr: prepared.toXDR(),
     hash: Buffer.from(prepared.hash()).toString("hex"),
     expiresAt: input.challenge.expiration,
+    paymentRequired: required,
   };
 }
 

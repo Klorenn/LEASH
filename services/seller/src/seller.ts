@@ -275,6 +275,73 @@ export async function createSeller(
       res.status(400).json({ error: message });
     }
   });
+  app.options("/api/leash/deliver", (req, res) => {
+    if (req.header("origin") !== "https://klorenn.github.io") {
+      res.sendStatus(403);
+      return;
+    }
+    res
+      .setHeader("Access-Control-Allow-Origin", "https://klorenn.github.io")
+      .setHeader("Access-Control-Allow-Methods", "POST, OPTIONS")
+      .setHeader("Access-Control-Allow-Headers", "Content-Type")
+      .setHeader("Vary", "Origin")
+      .sendStatus(204);
+  });
+  app.post("/api/leash/deliver", express.json({ limit: "16kb" }), async (req, res) => {
+    if (req.header("origin") !== "https://klorenn.github.io") {
+      res.status(403).json({ error: "Dashboard origin is not allowed" });
+      return;
+    }
+    res
+      .setHeader("Access-Control-Allow-Origin", "https://klorenn.github.io")
+      .setHeader("Vary", "Origin")
+      .setHeader("Cache-Control", "no-store");
+    if (!leash || !leashReader) {
+      res.status(503).json({ error: "Leash receipt verification is unavailable" });
+      return;
+    }
+    const body: unknown = req.body;
+    const hash =
+      body && typeof body === "object" && "hash" in body
+        ? (body as { hash?: unknown }).hash
+        : undefined;
+    const required =
+      body && typeof body === "object" && "paymentRequired" in body
+        ? (body as { paymentRequired?: unknown }).paymentRequired
+        : undefined;
+    if (typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) {
+      res.status(400).json({ error: "Valid transaction hash is required" });
+      return;
+    }
+    try {
+      const offer = required as PaymentRequired;
+      const payment: PaymentPayload = {
+        x402Version: offer.x402Version,
+        resource: offer.resource,
+        accepted: offer.accepts[0]!,
+        payload: { transactionHash: hash },
+      };
+      const authenticated = authenticatedOffer(
+        payment,
+        leash.account,
+        config.resourceUrl,
+        leash.deliveryKey,
+        nowSeconds(),
+      );
+      const receipt = await verifyLeashSettlement(leashReader, leash.account, hash, authenticated);
+      if (receipt.status === "pending") {
+        res.status(202).setHeader("Retry-After", "3").json({ error: "transaction_not_confirmed" });
+        return;
+      }
+      if (receipt.status !== "confirmed") {
+        res.status(402).json({ error: "invalid_leash_settlement" });
+        return;
+      }
+      sendPaidResource(res, authenticated.accepts[0]!, receipt.settlement, receipt.ledger);
+    } catch {
+      res.status(402).json({ error: "invalid_or_expired_payment_receipt" });
+    }
+  });
   app.get("/health", (_req, res) => {
     res.json({
       status: "ok",

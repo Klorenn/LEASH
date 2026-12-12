@@ -531,7 +531,9 @@ function liveContent(section, id) {
           new Date(paymentPreparation.expiresAt * 1000).toLocaleTimeString() + '.</p>' +
           button(submittingPayment ? 'Waiting for Testnet…' : 'Sign and submit payment', 'submit-payment', 'primary') : '') +
         (paymentTransaction ? '<p role="status">Payment transaction ' + escape(paymentTransaction.status) +
-          ': <code>' + escape(paymentTransaction.hash) + '</code></p>' : '') +
+          ': <code>' + escape(paymentTransaction.hash) + '</code></p>' +
+          (paymentTransaction.data ? '<p>Paid resource: ' + escape(paymentTransaction.data.symbol) +
+            ' = ' + escape(paymentTransaction.data.value) + '</p>' : '') : '') +
         (preparationError ? '<p class="error" role="alert">' + escape(preparationError) + '</p>' : '')),
       livePayments(snapshot)) + split(
       panel('Contracts on Testnet', pairs(configRows) + chainLink('contract', contractId)));
@@ -610,7 +612,8 @@ async function prepareX402Payment() {
     walletAddress = wallet.address;
     paymentPreparation = await apiRequest('leash/prepare', { agent: walletAddress });
     if (typeof paymentPreparation.xdr !== 'string' ||
-        !Number.isSafeInteger(paymentPreparation.expiresAt)) {
+        !Number.isSafeInteger(paymentPreparation.expiresAt) ||
+        !paymentPreparation.paymentRequired || !Array.isArray(paymentPreparation.paymentRequired.accepts)) {
       paymentPreparation = null;
       throw new Error('Render returned an invalid prepared transaction');
     }
@@ -641,6 +644,7 @@ async function submitX402Payment() {
       throw new Error('Connect the agent wallet registered on this account');
     }
     walletAddress = wallet.address;
+    const paymentRequired = paymentPreparation.paymentRequired;
     const signed = await walletKit.signTransaction(paymentPreparation.xdr, {
       address: wallet.address,
       networkPassphrase: passphrase,
@@ -653,9 +657,32 @@ async function submitX402Payment() {
     for (let attempt = 0; attempt < 45; attempt++) {
       const result = await apiRequest('transaction/' + hash);
       if (result.status === 'SUCCESS') {
-        paymentTransaction.status = 'confirmed';
+        paymentTransaction.status = 'confirmed; requesting paid resource';
+        renderDemo();
+        let delivered;
+        for (let deliveryAttempt = 0; deliveryAttempt < 30; deliveryAttempt++) {
+          const response = await fetch((pagesApi || '') + '/api/leash/deliver', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hash, paymentRequired }),
+          });
+          const result = await response.json();
+          if (response.status === 202) {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            continue;
+          }
+          if (!response.ok) throw new Error(result.error || 'Seller could not deliver the paid resource');
+          if (result.settlement?.transaction !== hash || !result.data) {
+            throw new Error('Seller response does not match the confirmed payment');
+          }
+          delivered = result;
+          break;
+        }
+        if (!delivered) throw new Error('Payment confirmed, but the seller delivery is still pending');
+        paymentTransaction = { hash, status: 'delivered', data: delivered.data };
         await refreshChain();
-        notify('Payment confirmed in Testnet ledger ' + result.ledger);
+        notify('Paid resource delivered · ledger ' + delivered.settlement.ledger);
         renderDemo();
         return;
       }

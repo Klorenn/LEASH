@@ -5,9 +5,15 @@ import type { AddressInfo } from "node:net";
 import { StrKey } from "@stellar/stellar-sdk";
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http";
 import type { FacilitatorClient } from "@x402/core/server";
-import type { PaymentPayload, SettleResponse, SupportedResponse } from "@x402/core/types";
+import type {
+  PaymentPayload,
+  PaymentRequired,
+  SettleResponse,
+  SupportedResponse,
+} from "@x402/core/types";
 import { createSeller } from "../src/seller";
 import type { SellerConfig } from "../src/config";
+import type { LeashSettlementReader } from "../src/leash-settlement";
 
 const servers = new Set<Server>();
 afterEach(() => {
@@ -73,6 +79,30 @@ async function startLocalSeller(nowSeconds = () => 1_000) {
   await new Promise<void>(resolve => server.once("listening", resolve));
   const { port } = server.address() as AddressInfo;
   return { facilitator, baseUrl: `http://127.0.0.1:${port}` };
+}
+
+async function startLeashSeller(reader: LeashSettlementReader) {
+  const config: SellerConfig = {
+    network: "stellar:testnet",
+    facilitatorUrl: "http://facilitator.invalid",
+    recipient: StrKey.encodeEd25519PublicKey(Buffer.alloc(32, 3)),
+    asset: "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+    amountAtomic: "10000",
+    resourceUrl: "http://seller.test/api/market/market-data",
+    maxTimeoutSeconds: 300,
+    port: 0,
+    leash: {
+      account: "CCZ3ZF2CVVIZEC25PEVLZPR2W3ENG3VRLMXITFCJ7M5SKSQ5VIMSVG3I",
+      rpcUrl: "https://rpc.invalid",
+      deliveryKey: Buffer.alloc(32, 7),
+    },
+  };
+  const { app } = await createSeller(config, { leashReader: reader, nowSeconds: () => 1_000 });
+  const server = app.listen(0);
+  servers.add(server);
+  await new Promise<void>(resolve => server.once("listening", resolve));
+  const { port } = server.address() as AddressInfo;
+  return `http://127.0.0.1:${port}`;
 }
 
 async function getChallenge(baseUrl: string) {
@@ -188,5 +218,27 @@ describe("local seller HTTP integration (facilitator test double; not on-chain s
     const replay = await sendPayload(baseUrl, payload);
     assert.equal(replay.status, 402);
     assert.equal(facilitator.settleCalls, 1);
+  });
+});
+
+describe("public Leash receipt delivery endpoint", () => {
+  it("rejects a changed offer before querying Stellar", async () => {
+    let readerCalls = 0;
+    const baseUrl = await startLeashSeller({
+      getTransaction() {
+        readerCalls++;
+        return Promise.reject(new Error("Unexpected read for an unauthenticated offer"));
+      },
+    });
+    const required = await getChallenge(baseUrl);
+    const changed = structuredClone<PaymentRequired>(required);
+    changed.accepts[0]!.amount = "10001";
+    const response = await fetch(`${baseUrl}/api/leash/deliver`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: "https://klorenn.github.io" },
+      body: JSON.stringify({ hash: "a".repeat(64), paymentRequired: changed }),
+    });
+    assert.equal(response.status, 402);
+    assert.equal(readerCalls, 0);
   });
 });
