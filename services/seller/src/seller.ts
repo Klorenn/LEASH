@@ -17,7 +17,7 @@ import type {
   SettleResponse,
 } from "@x402/core/types";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
-import { prepareNoirPayment } from "./buyer-leash";
+import { prepareNoirPayment, submitPreparedNoirPayment } from "./buyer-leash";
 import type { SellerConfig } from "./config";
 import {
   CHALLENGE_HASH_KEY,
@@ -166,6 +166,7 @@ export async function createSeller(
   const app = express();
   app.disable("x-powered-by");
   const prepareAttempts = new Map<string, number>();
+  const preparedPayments = new Map<string, number>();
   let proving = false;
   app.options("/api/leash/prepare", (req, res) => {
     if (req.header("origin") !== "https://klorenn.github.io") {
@@ -211,7 +212,16 @@ export async function createSeller(
     proving = true;
     try {
       const challenge = await buildChallenge();
-      res.status(200).json(await prepareNoirPayment(agent, challenge));
+      const prepared = await prepareNoirPayment(agent, challenge);
+      for (const [hash, expiry] of preparedPayments) {
+        if (expiry <= nowSeconds()) preparedPayments.delete(hash);
+      }
+      if (preparedPayments.size >= 64) {
+        const oldest = preparedPayments.keys().next().value;
+        if (oldest) preparedPayments.delete(oldest);
+      }
+      preparedPayments.set(prepared.hash, prepared.expiresAt);
+      res.status(200).json(prepared);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to prepare Leash payment";
       res.status(400).json({ error: message });
@@ -222,6 +232,47 @@ export async function createSeller(
           if (now - attempted > 60_000) prepareAttempts.delete(key);
         }
       }
+    }
+  });
+  app.options("/api/leash/submit", (req, res) => {
+    if (req.header("origin") !== "https://klorenn.github.io") {
+      res.sendStatus(403);
+      return;
+    }
+    res
+      .setHeader("Access-Control-Allow-Origin", "https://klorenn.github.io")
+      .setHeader("Access-Control-Allow-Methods", "POST, OPTIONS")
+      .setHeader("Access-Control-Allow-Headers", "Content-Type")
+      .setHeader("Vary", "Origin")
+      .sendStatus(204);
+  });
+  app.post("/api/leash/submit", express.json({ limit: "32kb" }), async (req, res) => {
+    if (req.header("origin") !== "https://klorenn.github.io") {
+      res.status(403).json({ error: "Dashboard origin is not allowed" });
+      return;
+    }
+    res
+      .setHeader("Access-Control-Allow-Origin", "https://klorenn.github.io")
+      .setHeader("Vary", "Origin")
+      .setHeader("Cache-Control", "no-store");
+    const body: unknown = req.body;
+    const signedXdr =
+      body && typeof body === "object" && "signedXdr" in body
+        ? (body as { signedXdr?: unknown }).signedXdr
+        : undefined;
+    if (typeof signedXdr !== "string") {
+      res.status(400).json({ error: "Signed transaction is required" });
+      return;
+    }
+    try {
+      const submitted = await submitPreparedNoirPayment(signedXdr, hash =>
+        preparedPayments.has(hash),
+      );
+      preparedPayments.delete(submitted.hash);
+      res.status(200).json(submitted);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to submit Leash payment";
+      res.status(400).json({ error: message });
     }
   });
   app.get("/health", (_req, res) => {

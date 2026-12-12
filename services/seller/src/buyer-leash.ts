@@ -498,7 +498,31 @@ export async function prepareNoirPayment(agentAddress: string, challengeOffer?: 
     .setTimebounds(0, input.challenge.expiration)
     .build();
   const prepared = await server.prepareTransaction(tx);
-  return { xdr: prepared.toXDR(), expiresAt: input.challenge.expiration };
+  return {
+    xdr: prepared.toXDR(),
+    hash: Buffer.from(prepared.hash()).toString("hex"),
+    expiresAt: input.challenge.expiration,
+  };
+}
+
+export async function submitPreparedNoirPayment(
+  signedXdr: string,
+  isPrepared: (hash: string) => boolean,
+) {
+  if (signedXdr.length > 32_000) throw new Error("Signed transaction is too large");
+  const transaction = TransactionBuilder.fromXDR(signedXdr, Networks.TESTNET);
+  if (!(transaction instanceof Transaction) || transaction.signatures.length === 0)
+    throw new Error("Expected a wallet-signed Testnet transaction");
+  const hash = Buffer.from(transaction.hash()).toString("hex");
+  if (!isPrepared(hash)) throw new Error("Prepare this Leash payment again before signing");
+  const expiration = Number(transaction.timeBounds?.maxTime ?? 0);
+  if (!Number.isSafeInteger(expiration) || expiration <= Math.floor(Date.now() / 1000))
+    throw new Error("Prepared payment has expired");
+  const server = await testnetServer();
+  const submission = await server.sendTransaction(transaction);
+  if (submission.status !== "PENDING" && submission.status !== "DUPLICATE")
+    throw new Error(`Stellar RPC rejected the payment (${submission.status})`);
+  return { hash };
 }
 
 async function main() {

@@ -397,6 +397,8 @@ let walletAddress = '';
 let ownerBusy = false;
 let paymentPreparation = null;
 let preparingPayment = false;
+let submittingPayment = false;
+let paymentTransaction = null;
 let preparationError = '';
 
 async function apiRequest(path, body) {
@@ -525,9 +527,12 @@ function liveContent(section, id) {
         '<p>Connect the wallet registered as the agent to authorize a payment.</p>' +
         button(walletAddress ? 'Change wallet' : 'Connect agent wallet', 'connect-agent', 'primary') +
         button(preparingPayment ? 'Preparing proof…' : 'Prepare x402 payment', 'prepare-payment', '', 'demo') +
-        (preparationError ? '<p class="error" role="alert">' + escape(preparationError) + '</p>' : '') +
         (paymentPreparation ? '<p role="status">Noir proof and unsigned transaction prepared. Expires at ' +
-          new Date(paymentPreparation.expiresAt * 1000).toLocaleTimeString() + '.</p>' : '')),
+          new Date(paymentPreparation.expiresAt * 1000).toLocaleTimeString() + '.</p>' +
+          button(submittingPayment ? 'Waiting for Testnet…' : 'Sign and submit payment', 'submit-payment', 'primary') : '') +
+        (paymentTransaction ? '<p role="status">Payment transaction ' + escape(paymentTransaction.status) +
+          ': <code>' + escape(paymentTransaction.hash) + '</code></p>' : '') +
+        (preparationError ? '<p class="error" role="alert">' + escape(preparationError) + '</p>' : '')),
       livePayments(snapshot)) + split(
       panel('Contracts on Testnet', pairs(configRows) + chainLink('contract', contractId)));
   }
@@ -586,6 +591,7 @@ async function prepareX402Payment() {
   preparingPayment = true;
   preparationError = '';
   paymentPreparation = null;
+  paymentTransaction = null;
   const renderDemo = () => {
     if (page?.section === '/demo') render();
   };
@@ -613,6 +619,55 @@ async function prepareX402Payment() {
     preparationError = error instanceof Error ? error.message : 'Could not prepare the x402 payment';
   } finally {
     preparingPayment = false;
+    renderDemo();
+  }
+}
+
+async function submitX402Payment() {
+  if (!paymentPreparation || submittingPayment) return;
+  submittingPayment = true;
+  preparationError = '';
+  const renderDemo = () => {
+    if (page?.section === '/demo') render();
+  };
+  renderDemo();
+  try {
+    const walletKit = await import(new URL('./dist/wallet.js', import.meta.url).href);
+    const passphrase = 'Test SDF Network ; September 2015';
+    const network = await walletKit.getNetwork();
+    if (network.networkPassphrase !== passphrase) throw new Error('Select Stellar Testnet in your wallet');
+    const wallet = await walletKit.connect();
+    if (!wallet.address || wallet.address !== chainSnapshot.config.agent) {
+      throw new Error('Connect the agent wallet registered on this account');
+    }
+    walletAddress = wallet.address;
+    const signed = await walletKit.signTransaction(paymentPreparation.xdr, {
+      address: wallet.address,
+      networkPassphrase: passphrase,
+    });
+    if (!signed.signedTxXdr) throw new Error('Wallet did not sign the payment');
+    const { hash } = await apiRequest('leash/submit', { signedXdr: signed.signedTxXdr });
+    paymentPreparation = null;
+    paymentTransaction = { hash, status: 'submitted' };
+    renderDemo();
+    for (let attempt = 0; attempt < 45; attempt++) {
+      const result = await apiRequest('transaction/' + hash);
+      if (result.status === 'SUCCESS') {
+        paymentTransaction.status = 'confirmed';
+        await refreshChain();
+        notify('Payment confirmed in Testnet ledger ' + result.ledger);
+        renderDemo();
+        return;
+      }
+      if (result.status === 'FAILED') throw new Error('Payment failed on Testnet: ' + hash);
+      await new Promise(resolve => setTimeout(resolve, 2000));
+    }
+    paymentTransaction.status = 'pending';
+    notify('Confirmation is pending. Transaction: ' + hash);
+  } catch (error) {
+    preparationError = error instanceof Error ? error.message : 'Could not submit the x402 payment';
+  } finally {
+    submittingPayment = false;
     renderDemo();
   }
 }
@@ -724,6 +779,7 @@ app.addEventListener('click', event => {
   if (action?.startsWith('chain-')) void chainOwnerAction(action.slice(6));
   if (action === 'connect-agent') void chainOwnerAction('connect-agent');
   if (action === 'prepare-payment') void prepareX402Payment();
+  if (action === 'submit-payment') void submitX402Payment();
   if (action === 'owner-required') notify('Read-only demo · owner signing is unavailable');
   if (action === 'copy-intent') void copyText(document.querySelector('main pre').textContent);
   if (action === 'export') exportCsv();
