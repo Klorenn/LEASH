@@ -1,4 +1,5 @@
 const pagesApi = document.querySelector('meta[name="leash-api"]')?.content;
+const targetDemoAgent = 'GACNLIA666W2XXSXOKNXXTY6JR7252QGFIQQ43SGNP6PBIEBLKJND355';
 const appAssetPath = new URL('./assets/', import.meta.url).pathname;
 const routeLocation = () => pagesApi
   ? new URL(location.hash.slice(1) || '/', location.origin)
@@ -524,10 +525,13 @@ function liveContent(section, id) {
   if (section === '/demo') {
     return heading('Live demo', statusLine, refresh) + split(
       panel('Agent wallet', pairs([['Network', 'Stellar Testnet'],
-        ['Connected wallet', walletAddress || 'Not connected'], ['Registered agent', config.agent]]) +
-        '<p>Connect the wallet registered as the agent to authorize a payment.</p>' +
+        ['Connected wallet', walletAddress || 'Not connected'], ['Registered agent', config.agent],
+        ['Owner (approves change)', config.owner]]) +
+        '<p>Use Freighter for the registered agent account. The demo account you provided is ' + mono(targetDemoAgent) + '.</p>' +
+        (config.agent !== targetDemoAgent ? '<p>Select the owner account in Freighter, approve this one-time change, then switch back to the demo account.</p>' +
+          button('Register this account as agent', 'register-agent', 'primary') : '') +
         button(walletAddress ? (walletAddress === config.agent ? 'Change wallet' : 'Select agent account') : 'Connect agent wallet', 'connect-agent', 'primary') +
-        button(preparingPayment ? 'Preparing proof…' : 'Prepare x402 payment', 'prepare-payment', '', 'demo') +
+        (walletAddress === config.agent ? button(preparingPayment ? 'Preparing proof…' : 'Prepare x402 payment', 'prepare-payment', '', 'demo') : '') +
         (paymentPreparation ? '<p role="status">Noir proof and unsigned transaction prepared. Expires at ' +
           new Date(paymentPreparation.expiresAt * 1000).toLocaleTimeString() + '.</p>' +
           button(submittingPayment ? 'Waiting for Testnet…' : 'Sign and submit payment', 'submit-payment', 'primary') : '') +
@@ -545,6 +549,7 @@ function liveContent(section, id) {
 async function chainOwnerAction(action, draft) {
   if (ownerBusy) return;
   ownerBusy = true;
+  preparationError = '';
   try {
     const walletKitUrl = new URL('./dist/wallet.js', import.meta.url);
     const walletKit = await import(walletKitUrl.href);
@@ -556,7 +561,12 @@ async function chainOwnerAction(action, draft) {
     walletAddress = wallet.address;
     if (action === 'connect-agent') {
       if (walletAddress !== chainSnapshot.config.agent) {
-        throw new Error(`The selected account does not match the registered agent (${chainSnapshot.config.agent}). Switch accounts in your wallet, then tap Select agent account.`);
+        preparationError = walletAddress === targetDemoAgent && chainSnapshot.config.agent !== targetDemoAgent
+          ? 'Your Freighter account is ready. Connect the Leash owner and approve “Register this account as agent” once.'
+          : `This wallet is not the registered agent. The account needed for this demo is ${chainSnapshot.config.agent}.`;
+        render();
+        notify(preparationError);
+        return;
       }
       render();
       notify('Agent wallet connected');
@@ -565,6 +575,35 @@ async function chainOwnerAction(action, draft) {
     if (action === 'connect') {
       render();
       notify('Freighter connected');
+      return;
+    }
+    if (action === 'register-agent') {
+      if (walletAddress !== chainSnapshot.config.owner) {
+        throw new Error(`In Freighter, select the owner account ${chainSnapshot.config.owner} to approve this one-time change.`);
+      }
+      const prepared = await apiRequest('agent/prepare', {
+        address: walletAddress,
+        agent: targetDemoAgent,
+      });
+      const signature = await walletKit.signTransaction(prepared.xdr, {
+        address: walletAddress,
+        networkPassphrase: passphrase,
+      });
+      if (!signature.signedTxXdr) throw new Error('Freighter did not sign the agent change');
+      const { hash } = await apiRequest('agent/submit', { signedXdr: signature.signedTxXdr });
+      preparationError = '';
+      notify('Agent change submitted to Testnet');
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const result = await apiRequest('transaction/' + hash);
+        if (result.status === 'SUCCESS') {
+          await refreshChain();
+          notify('Freighter account registered as agent · ledger ' + result.ledger);
+          return;
+        }
+        if (result.status === 'FAILED') throw new Error('Agent change failed on Testnet: ' + hash);
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+      notify('Agent change confirmation pending: ' + hash);
       return;
     }
     if (walletAddress !== chainSnapshot.config.owner) throw new Error('Connect the Leash owner wallet to sign this change');
@@ -586,7 +625,7 @@ async function chainOwnerAction(action, draft) {
     notify('Confirmation pending: ' + hash);
   } catch (error) {
     preparationError = error instanceof Error ? error.message : 'Could not connect this wallet';
-    if (action === 'connect-agent') render();
+    if (action === 'connect-agent' || action === 'register-agent') render();
     notify(preparationError);
   } finally {
     ownerBusy = false;
