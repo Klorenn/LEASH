@@ -547,10 +547,10 @@ async function chainOwnerAction(action, draft) {
   try {
     const walletKitUrl = new URL('./dist/wallet.js', import.meta.url);
     const walletKit = await import(walletKitUrl.href);
+    const wallet = await walletKit.connect();
     const network = await walletKit.getNetwork();
     const passphrase = 'Test SDF Network ; September 2015';
     if (network.networkPassphrase !== passphrase) throw new Error('Select Stellar Testnet in your wallet');
-    const wallet = await walletKit.connect();
     if (!wallet.address) throw new Error('Wallet connection was declined');
     walletAddress = wallet.address;
     if (action === 'connect-agent') {
@@ -601,11 +601,11 @@ async function prepareX402Payment() {
   try {
     const walletKitUrl = new URL('./dist/wallet.js', import.meta.url);
     const walletKit = await import(walletKitUrl.href);
+    const wallet = await walletKit.connect();
     const network = await walletKit.getNetwork();
     if (network.networkPassphrase !== 'Test SDF Network ; September 2015') {
       throw new Error('Select Stellar Testnet in your wallet');
     }
-    const wallet = await walletKit.connect();
     if (!wallet.address || wallet.address !== chainSnapshot.config.agent) {
       throw new Error('Connect the agent wallet registered on this account');
     }
@@ -637,9 +637,9 @@ async function submitX402Payment() {
   try {
     const walletKit = await import(new URL('./dist/wallet.js', import.meta.url).href);
     const passphrase = 'Test SDF Network ; September 2015';
+    const wallet = await walletKit.connect();
     const network = await walletKit.getNetwork();
     if (network.networkPassphrase !== passphrase) throw new Error('Select Stellar Testnet in your wallet');
-    const wallet = await walletKit.connect();
     if (!wallet.address || wallet.address !== chainSnapshot.config.agent) {
       throw new Error('Connect the agent wallet registered on this account');
     }
