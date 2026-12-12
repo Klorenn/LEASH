@@ -397,6 +397,7 @@ let chainError;
 let chainRequest = 0;
 let walletAddress = '';
 let ownerBusy = false;
+let registeringAgent = false;
 let paymentPreparation = null;
 let preparingPayment = false;
 let submittingPayment = false;
@@ -551,8 +552,8 @@ function liveContent(section, id) {
         ['Owner (approves change)', config.owner]]) +
         '<p>Use Freighter for the registered agent account. The demo account you provided is ' + mono(targetDemoAgent) + '.</p>' +
         (config.agent !== targetDemoAgent ? '<p>Select the owner account in Freighter, approve this one-time change, then switch back to the demo account.</p>' +
-          button('Register this account as agent', 'register-agent', 'primary') : '') +
-        button(walletAddress ? (walletAddress === config.agent ? 'Change wallet' : 'Select agent account') : 'Connect agent wallet', 'connect-agent', 'primary') +
+          `<button type="button" class="primary" data-action="register-agent" ${registeringAgent ? 'disabled' : ''}>${registeringAgent ? 'Waiting for Freighter…' : 'Register this account as agent'}</button>` :
+          button(walletAddress ? (walletAddress === config.agent ? 'Change wallet' : 'Select agent account') : 'Connect agent wallet', 'connect-agent', 'primary')) +
         (walletAddress === config.agent ? button(preparingPayment ? 'Preparing proof…' : 'Prepare x402 payment', 'prepare-payment', '', 'demo') : '') +
         (paymentPreparation ? '<p role="status">Noir proof and unsigned transaction prepared. Expires at ' +
           new Date(paymentPreparation.expiresAt * 1000).toLocaleTimeString() + '.</p>' +
@@ -571,9 +572,11 @@ function liveContent(section, id) {
 async function chainOwnerAction(action, draft) {
   if (ownerBusy) return;
   ownerBusy = true;
+  registeringAgent = action === 'register-agent';
   preparationError = '';
+  if (registeringAgent) render();
   try {
-    const walletKitUrl = new URL('./dist/wallet.js', import.meta.url);
+    const walletKitUrl = new URL('./dist/wallet.js?v=2cf9742', import.meta.url);
     const walletKit = await import(walletKitUrl.href);
     const wallet = await walletKit.connect();
     const network = await walletKit.getNetwork();
@@ -651,6 +654,8 @@ async function chainOwnerAction(action, draft) {
     notify(preparationError);
   } finally {
     ownerBusy = false;
+    registeringAgent = false;
+    if (action === 'register-agent') render();
   }
 }
 
@@ -665,7 +670,7 @@ async function prepareX402Payment() {
   };
   renderDemo();
   try {
-    const walletKitUrl = new URL('./dist/wallet.js', import.meta.url);
+    const walletKitUrl = new URL('./dist/wallet.js?v=2cf9742', import.meta.url);
     const walletKit = await import(walletKitUrl.href);
     const wallet = await walletKit.connect();
     const network = await walletKit.getNetwork();
@@ -701,7 +706,7 @@ async function submitX402Payment() {
   };
   renderDemo();
   try {
-    const walletKit = await import(new URL('./dist/wallet.js', import.meta.url).href);
+    const walletKit = await import(new URL('./dist/wallet.js?v=2cf9742', import.meta.url).href);
     const passphrase = 'Test SDF Network ; September 2015';
     const wallet = await walletKit.connect();
     const network = await walletKit.getNetwork();
