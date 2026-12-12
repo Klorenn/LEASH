@@ -523,9 +523,10 @@ function liveContent(section, id) {
   }
   if (section === '/demo') {
     return heading('Live demo', statusLine, refresh) + split(
-      panel('Agent wallet', pairs([['Network', 'Stellar Testnet'], ['Agent', walletAddress || config.agent]]) +
+      panel('Agent wallet', pairs([['Network', 'Stellar Testnet'],
+        ['Connected wallet', walletAddress || 'Not connected'], ['Registered agent', config.agent]]) +
         '<p>Connect the wallet registered as the agent to authorize a payment.</p>' +
-        button(walletAddress ? 'Change wallet' : 'Connect agent wallet', 'connect-agent', 'primary') +
+        button(walletAddress ? (walletAddress === config.agent ? 'Change wallet' : 'Select agent account') : 'Connect agent wallet', 'connect-agent', 'primary') +
         button(preparingPayment ? 'Preparing proof…' : 'Prepare x402 payment', 'prepare-payment', '', 'demo') +
         (paymentPreparation ? '<p role="status">Noir proof and unsigned transaction prepared. Expires at ' +
           new Date(paymentPreparation.expiresAt * 1000).toLocaleTimeString() + '.</p>' +
@@ -555,7 +556,7 @@ async function chainOwnerAction(action, draft) {
     walletAddress = wallet.address;
     if (action === 'connect-agent') {
       if (walletAddress !== chainSnapshot.config.agent) {
-        throw new Error(`This account is not the registered agent. Switch to ${chainSnapshot.config.agent} in your wallet, then tap Change wallet.`);
+        throw new Error(`The selected account does not match the registered agent (${chainSnapshot.config.agent}). Switch accounts in your wallet, then tap Select agent account.`);
       }
       render();
       notify('Agent wallet connected');
