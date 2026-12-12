@@ -80,7 +80,9 @@ const files = {
 export function startDashboard({ market, readOnlyOrigin } = {}) {
   const server = createServer(async (request, response) => {
     const path = new URL(request.url, 'http://localhost').pathname;
-    if (market && path === '/api/market/market-data') return market(request, response);
+    if (market && (path === '/api/market/market-data' || path === '/api/leash/prepare')) {
+      return market(request, response);
+    }
     if (path.startsWith('/api/')) {
       if (!ownerWrites && readOnlyOrigin && request.method === 'GET' &&
         ['/api/mode', '/api/snapshot'].includes(path) && request.headers.origin === readOnlyOrigin) {
