@@ -872,6 +872,7 @@ app.addEventListener('click', event => {
   if (action === 'refresh-chain') void refreshChain();
   if (action?.startsWith('chain-')) void chainOwnerAction(action.slice(6));
   if (action === 'connect-agent') void chainOwnerAction('connect-agent');
+  if (action === 'register-agent') void chainOwnerAction('register-agent');
   if (action === 'prepare-payment') void prepareX402Payment();
   if (action === 'submit-payment') void submitX402Payment();
   if (action === 'owner-required') notify('Read-only demo · owner signing is unavailable');
