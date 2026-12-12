@@ -73,7 +73,7 @@ export async function createSeller(
   const newIdentifier = dependencies.newIdentifier ?? randomUUID;
   const challenges = new Map<string, StoredChallenge>();
 
-  async function issueChallenge(res: Response, error?: string): Promise<void> {
+  async function buildChallenge(error?: string): Promise<PaymentRequired> {
     const now = nowSeconds();
     if (resourceServer) {
       for (const [id, challenge] of challenges) {
@@ -150,6 +150,11 @@ export async function createSeller(
     } else {
       challenges.set(identifier, { required: paymentRequired, state: "issued" });
     }
+    return paymentRequired;
+  }
+
+  async function issueChallenge(res: Response, error?: string): Promise<void> {
+    const paymentRequired = await buildChallenge(error);
     const hash = paymentRequired.accepts[0]!.extra[CHALLENGE_HASH_KEY];
     res
       .status(402)
@@ -205,7 +210,8 @@ export async function createSeller(
     prepareAttempts.set(req.ip ?? "unknown", now);
     proving = true;
     try {
-      res.status(200).json(await prepareNoirPayment(agent));
+      const challenge = await buildChallenge();
+      res.status(200).json(await prepareNoirPayment(agent, challenge));
     } catch (error) {
       const message = error instanceof Error ? error.message : "Unable to prepare Leash payment";
       res.status(400).json({ error: message });

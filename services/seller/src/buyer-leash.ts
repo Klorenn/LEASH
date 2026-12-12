@@ -462,14 +462,14 @@ async function resumePayment(url: string, path: string) {
   await deliver(url, payload);
 }
 
-export async function prepareNoirPayment(agentAddress: string) {
+export async function prepareNoirPayment(agentAddress: string, challengeOffer?: PaymentRequired) {
   if (!StrKey.isValidEd25519PublicKey(agentAddress))
     throw new Error("Invalid Stellar agent address");
   const account = process.env.LEASH_ACCOUNT_CONTRACT_ID ?? "";
   if (!StrKey.isValidContract(account)) throw new Error("Leash account is not configured");
   const signer = Keypair.fromPublicKey(agentAddress);
   const server = await testnetServer();
-  const required = await getChallenge(resourceUrl(), account);
+  const required = challengeOffer ?? (await getChallenge(resourceUrl(), account));
   const state = await readState(server, signer, account);
   const input = proverInput(required, account, signer, state);
   const { journal, seal } = await prove(input, bytes(state.config.image_id, 32).toString("hex"));
