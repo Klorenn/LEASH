@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { open, readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import {
   Account,
   Address,
@@ -461,6 +462,45 @@ async function resumePayment(url: string, path: string) {
   await deliver(url, payload);
 }
 
+export async function prepareNoirPayment(agentAddress: string) {
+  if (!StrKey.isValidEd25519PublicKey(agentAddress))
+    throw new Error("Invalid Stellar agent address");
+  const account = process.env.LEASH_ACCOUNT_CONTRACT_ID ?? "";
+  if (!StrKey.isValidContract(account)) throw new Error("Leash account is not configured");
+  const signer = Keypair.fromPublicKey(agentAddress);
+  const server = await testnetServer();
+  const required = await getChallenge(resourceUrl(), account);
+  const state = await readState(server, signer, account);
+  const input = proverInput(required, account, signer, state);
+  const { journal, seal } = await prove(input, bytes(state.config.image_id, 32).toString("hex"));
+  const { intent } = input;
+  const tx = new TransactionBuilder(await server.getAccount(agentAddress), {
+    fee: BASE_FEE,
+    networkPassphrase: Networks.TESTNET,
+  })
+    .addOperation(
+      new Contract(account).call(
+        "execute_payment",
+        fieldsScVal({
+          agent: new Address(agentAddress).toScVal(),
+          recipient: new Address(input.challenge.payTo).toScVal(),
+          asset: new Address(input.challenge.asset).toScVal(),
+          amount: nativeToScVal(intent.amount, { type: "i128" }),
+          policy_version: nativeToScVal(intent.policy_version, { type: "u64" }),
+          nonce: nativeToScVal(intent.nonce, { type: "u128" }),
+          deadline: nativeToScVal(intent.deadline, { type: "u64" }),
+        }),
+        challengeScVal(required),
+        xdr.ScVal.scvBytes(journal),
+        xdr.ScVal.scvBytes(seal),
+      ),
+    )
+    .setTimebounds(0, input.challenge.expiration)
+    .build();
+  const prepared = await server.prepareTransaction(tx);
+  return { xdr: prepared.toXDR(), expiresAt: input.challenge.expiration };
+}
+
 async function main() {
   const url = resourceUrl();
   const [resume, path, ...extra] = process.argv.slice(2);
@@ -538,11 +578,13 @@ async function main() {
   await deliver(url, payload);
 }
 
-try {
-  await main();
-} catch (error) {
-  const secret = process.env.STELLAR_PRIVATE_KEY;
-  const message = error instanceof Error ? error.message : "Buyer failed";
-  console.error(secret ? message.replaceAll(secret, "[REDACTED]") : message);
-  process.exitCode = 1;
+if (process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1])) {
+  try {
+    await main();
+  } catch (error) {
+    const secret = process.env.STELLAR_PRIVATE_KEY;
+    const message = error instanceof Error ? error.message : "Buyer failed";
+    console.error(secret ? message.replaceAll(secret, "[REDACTED]") : message);
+    process.exitCode = 1;
+  }
 }

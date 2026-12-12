@@ -17,6 +17,7 @@ import type {
   SettleResponse,
 } from "@x402/core/types";
 import { ExactStellarScheme } from "@x402/stellar/exact/server";
+import { prepareNoirPayment } from "./buyer-leash";
 import type { SellerConfig } from "./config";
 import {
   CHALLENGE_HASH_KEY,
@@ -159,6 +160,64 @@ export async function createSeller(
 
   const app = express();
   app.disable("x-powered-by");
+  const prepareAttempts = new Map<string, number>();
+  let proving = false;
+  app.options("/api/leash/prepare", (req, res) => {
+    if (req.header("origin") !== "https://klorenn.github.io") {
+      res.sendStatus(403);
+      return;
+    }
+    res
+      .setHeader("Access-Control-Allow-Origin", "https://klorenn.github.io")
+      .setHeader("Access-Control-Allow-Methods", "POST, OPTIONS")
+      .setHeader("Access-Control-Allow-Headers", "Content-Type")
+      .setHeader("Vary", "Origin")
+      .sendStatus(204);
+  });
+  app.post("/api/leash/prepare", express.json({ limit: "1kb" }), async (req, res) => {
+    if (req.header("origin") !== "https://klorenn.github.io") {
+      res.status(403).json({ error: "Dashboard origin is not allowed" });
+      return;
+    }
+    res
+      .setHeader("Access-Control-Allow-Origin", "https://klorenn.github.io")
+      .setHeader("Vary", "Origin")
+      .setHeader("Cache-Control", "no-store");
+    const body: unknown = req.body;
+    const agent =
+      body && typeof body === "object" && "agent" in body
+        ? (body as { agent?: unknown }).agent
+        : undefined;
+    if (typeof agent !== "string") {
+      res.status(400).json({ error: "Agent address is required" });
+      return;
+    }
+    const now = Date.now();
+    const lastAttempt = prepareAttempts.get(req.ip ?? "unknown") ?? 0;
+    if (now - lastAttempt < 30_000) {
+      res.status(429).json({ error: "Wait before requesting another proof" });
+      return;
+    }
+    if (proving) {
+      res.status(503).json({ error: "A proof is already being prepared. Retry shortly" });
+      return;
+    }
+    prepareAttempts.set(req.ip ?? "unknown", now);
+    proving = true;
+    try {
+      res.status(200).json(await prepareNoirPayment(agent));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Unable to prepare Leash payment";
+      res.status(400).json({ error: message });
+    } finally {
+      proving = false;
+      if (prepareAttempts.size > 2048) {
+        for (const [key, attempted] of prepareAttempts) {
+          if (now - attempted > 60_000) prepareAttempts.delete(key);
+        }
+      }
+    }
+  });
   app.get("/health", (_req, res) => {
     res.json({
       status: "ok",

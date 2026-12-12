@@ -3,7 +3,7 @@ services:
     name: leash-testnet
     runtime: node
     plan: free
-    buildCommand: npm --prefix apps/web ci && npm --prefix apps/web run build && npm --prefix services/seller ci
+    buildCommand: npm --prefix apps/web ci && npm --prefix apps/web run build && npm --prefix services/seller ci && npm --prefix circuits/policy-noir ci
     startCommand: services/seller/node_modules/.bin/tsx deploy/render.mjs
     healthCheckPath: /api/mode
     envVars:
@@ -13,6 +13,8 @@ services:
         value: "0.0.0.0"
       - key: LEASH_OWNER_WRITES
         value: "0"
+      - key: LEASH_PROVER_MODE
+        value: noir
       - key: LEASH_ACCOUNT_CONTRACT_ID
         value: CCZ3ZF2CVVIZEC25PEVLZPR2W3ENG3VRLMXITFCJ7M5SKSQ5VIMSVG3I
       - key: STELLAR_RPC_URL
