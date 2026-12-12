@@ -6,11 +6,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "esbuild wallet.js --bundle --format=esm --outfile=dist/wallet.js",
+    "build": "esbuild wallet.js --bundle --format=esm --minify --outfile=dist/wallet.js",
     "start": "node server.mjs",
     "check": "node --check app.js && node --check server.mjs && node --test"
   },
   "dependencies": {
+    "@creit.tech/stellar-wallets-kit": "2.8.0",
     "@stellar/freighter-api": "6.0.1",
     "@stellar/stellar-sdk": "17.5.0"
   },
