@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { readFile } from 'node:fs/promises';
 import { UltraHonkBackend } from '@aztec/bb.js';
 import { Noir } from '@noir-lang/noir_js';
-import { compile, createFileManager } from '@noir-lang/noir_wasm';
 
 if (process.argv.slice(2).join(' ') !== 'prove --input -') {
   throw new Error('Usage: prove.mjs prove --input -');
@@ -46,8 +46,7 @@ for (const [offset, value] of [
 }
 journal.writeUInt32LE(Number(policy.max_price_drop_bps), 350);
 
-const programPath = fileURLToPath(new URL('.', import.meta.url));
-const { program } = await compile(createFileManager(programPath), undefined, () => {});
+const program = JSON.parse(await readFile(new URL('./target/policy.json', import.meta.url), 'utf8'));
 const noir = new Noir(program);
 const backend = new UltraHonkBackend(program.bytecode, {
   threads: 1, crsPath: process.env.LEASH_NOIR_CRS_DIR,

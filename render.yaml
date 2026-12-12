@@ -3,7 +3,7 @@ services:
     name: leash-testnet
     runtime: node
     plan: free
-    buildCommand: npm --prefix apps/web ci && npm --prefix apps/web run build && npm --prefix services/seller ci && npm --prefix circuits/policy-noir ci
+    buildCommand: npm --prefix apps/web ci && npm --prefix apps/web run build && npm --prefix services/seller ci && npm --prefix circuits/policy-noir ci && npm --prefix circuits/policy-noir run build
     startCommand: services/seller/node_modules/.bin/tsx deploy/render.mjs
     healthCheckPath: /api/mode
     envVars:
