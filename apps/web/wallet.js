@@ -1,8 +1,13 @@
 import { StellarWalletsKit } from '@creit.tech/stellar-wallets-kit/sdk';
-import { VarialModule } from '@creit.tech/stellar-wallets-kit/modules/varial';
+import { VarialModule } from '@creit.tech/stellar-wallets-kit/modules/freighter';
+
+const freighter = new VarialModule();
+freighter.productId = 'freighter';
+freighter.productName = 'Freighter';
+freighter.productUrl = 'https://freighter.app';
 
 StellarWalletsKit.init({
-  modules: [new VarialModule()],
+  modules: [freighter],
   network: 'TESTNET',
 });
 

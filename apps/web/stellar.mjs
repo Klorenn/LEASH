@@ -152,6 +152,26 @@ export function createStellarClient({
     return { xdr: envelope.toXDR(), networkPassphrase: passphrase };
   }
 
+  async function prepareAgentChange({ address, agent }) {
+    if (!StrKey.isValidEd25519PublicKey(address) || !StrKey.isValidEd25519PublicKey(agent)) {
+      throw new Error('Use valid Stellar public addresses for the owner and new agent');
+    }
+    await checkNetwork();
+    const { data: config } = await read(contract, 'config');
+    if (address !== config.owner) throw new Error('Connect the registered Leash owner in Freighter');
+    if (agent === config.owner || agent === contractId) throw new Error('The owner cannot also be the agent');
+    if (agent === config.agent) throw new Error('This account is already the registered agent');
+    const envelope = await server.prepareTransaction(transaction(
+      await server.getAccount(address),
+      contract.call('set_agent', new Address(agent).toScVal()),
+    ));
+    const now = Date.now();
+    for (const [hash, expires] of prepared) if (expires <= now) prepared.delete(hash);
+    if (prepared.size >= 128) throw new Error('Too many pending signatures. Try again in two minutes');
+    prepared.set(Buffer.from(envelope.hash()).toString('hex'), now + 120_000);
+    return { xdr: envelope.toXDR(), networkPassphrase: passphrase };
+  }
+
   async function submit(signedXdr) {
     const tx = TransactionBuilder.fromXDR(signedXdr, passphrase);
     if (!(tx instanceof Transaction)) throw new Error('Expected a signed transaction envelope');
@@ -172,5 +192,5 @@ export function createStellarClient({
     return { status: result.status, ledger: result.ledger };
   }
 
-  return { snapshot, prepare, submit, transactionStatus };
+  return { snapshot, prepare, prepareAgentChange, submit, transactionStatus };
 }

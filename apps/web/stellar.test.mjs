@@ -75,3 +75,26 @@ test('only submits an owner transaction matching its prepared hash', async () =>
   transaction.sign(owner);
   assert.deepEqual(await client.submit(transaction.toXDR()), { hash: Buffer.from(transaction.hash()).toString('hex') });
 });
+
+test('prepares agent replacement only for the current owner and keeps owner signature required', async () => {
+  const owner = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 2));
+  const newAgent = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 9));
+  const server = {
+    getNetwork: async () => ({ passphrase: Networks.TESTNET }),
+    simulateTransaction: async () => simulation(config),
+    getAccount: async () => new Account(owner.publicKey(), '42'),
+    prepareTransaction: async transaction => transaction,
+    sendTransaction: async transaction => {
+      assert.equal(transaction.operations[0].func.invokeContract.functionName.toString(), 'set_agent');
+      assert.equal(scValToNative(transaction.operations[0].func.invokeContract.args[0]), newAgent.publicKey());
+      return { status: 'PENDING' };
+    },
+  };
+  const client = createStellarClient({ contractId: accountId, server });
+  await assert.rejects(client.prepareAgentChange({ address: Keypair.random().publicKey(), agent: newAgent.publicKey() }), /owner/);
+  const prepared = await client.prepareAgentChange({ address: owner.publicKey(), agent: newAgent.publicKey() });
+  await assert.rejects(client.submit(prepared.xdr), /sign/);
+  const transaction = TransactionBuilder.fromXDR(prepared.xdr, Networks.TESTNET);
+  transaction.sign(owner);
+  assert.deepEqual(await client.submit(transaction.toXDR()), { hash: Buffer.from(transaction.hash()).toString('hex') });
+});

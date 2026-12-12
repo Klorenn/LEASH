@@ -21,9 +21,9 @@ function sendJson(response, code, value) {
   }));
 }
 
-async function payload(request) {
+async function payload(request, allowedOrigin) {
   if (request.headers['content-type'] !== 'application/json' ||
-    request.headers['sec-fetch-site'] === 'cross-site') {
+    (request.headers['sec-fetch-site'] === 'cross-site' && request.headers.origin !== allowedOrigin)) {
     throw new Error('Expected a same-origin JSON request');
   }
   const chunks = [];
@@ -36,7 +36,7 @@ async function payload(request) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-async function api(request, response, path) {
+async function api(request, response, path, readOnlyOrigin) {
   if (request.method === 'GET' && path === '/api/mode') {
     return sendJson(response, 200, { mode: stellar ? 'testnet' : 'example', ownerWrites });
   }
@@ -54,6 +54,13 @@ async function api(request, response, path) {
     if (request.method === 'POST' && path === '/api/owner/prepare') {
       return sendJson(response, 200, await stellar.prepare(await payload(request)));
     }
+    if (request.method === 'POST' && path === '/api/agent/prepare') {
+      return sendJson(response, 200, await stellar.prepareAgentChange(await payload(request, readOnlyOrigin)));
+    }
+    if (request.method === 'POST' && path === '/api/agent/submit') {
+      const { signedXdr } = await payload(request, readOnlyOrigin);
+      return sendJson(response, 200, await stellar.submit(signedXdr));
+    }
     if (request.method === 'POST' && path === '/api/owner/submit') {
       const { signedXdr } = await payload(request);
       return sendJson(response, 200, await stellar.submit(signedXdr));
@@ -62,6 +69,8 @@ async function api(request, response, path) {
   } catch {
     const message = path === '/api/snapshot'
       ? 'Could not read the configured Leash contract on Stellar Testnet'
+      : path.startsWith('/api/agent/')
+        ? 'Could not prepare or submit the owner-authorized agent change. Check that Freighter is on the owner account and Testnet.'
       : 'Stellar operation failed. Check the connected owner, network and transaction status.';
     return sendJson(response, 400, { error: message });
   }
@@ -85,13 +94,24 @@ export function startDashboard({ market, readOnlyOrigin } = {}) {
       return market(request, response);
     }
     if (path.startsWith('/api/')) {
+      if (readOnlyOrigin && request.headers.origin === readOnlyOrigin && path.startsWith('/api/agent/')) {
+        response.setHeader('Access-Control-Allow-Origin', readOnlyOrigin);
+        response.setHeader('Vary', 'Origin');
+        if (request.method === 'OPTIONS') {
+          response.writeHead(204, {
+            'Access-Control-Allow-Methods': 'POST, OPTIONS',
+            'Access-Control-Allow-Headers': 'Content-Type',
+          });
+          return response.end();
+        }
+      }
       if (!ownerWrites && readOnlyOrigin && request.method === 'GET' &&
         (['/api/mode', '/api/snapshot'].includes(path) || path.startsWith('/api/transaction/')) &&
         request.headers.origin === readOnlyOrigin) {
         response.setHeader('Access-Control-Allow-Origin', readOnlyOrigin);
         response.setHeader('Vary', 'Origin');
       }
-      return api(request, response, path);
+      return api(request, response, path, readOnlyOrigin);
     }
     const asset = path.match(/^\/assets\/([a-f0-9]{16}\.(svg|jpg|png)|[a-z-]+\.woff2)$/);
     const script = path === '/landing' ? 'landing.html' : path.slice(1);
