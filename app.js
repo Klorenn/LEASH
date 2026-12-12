@@ -554,7 +554,9 @@ async function chainOwnerAction(action, draft) {
     if (!wallet.address) throw new Error('Wallet connection was declined');
     walletAddress = wallet.address;
     if (action === 'connect-agent') {
-      if (walletAddress !== chainSnapshot.config.agent) throw new Error('Connect the agent wallet registered on this account');
+      if (walletAddress !== chainSnapshot.config.agent) {
+        throw new Error(`This account is not the registered agent. Switch to ${chainSnapshot.config.agent} in your wallet, then tap Change wallet.`);
+      }
       render();
       notify('Agent wallet connected');
       return;
@@ -582,7 +584,9 @@ async function chainOwnerAction(action, draft) {
     }
     notify('Confirmation pending: ' + hash);
   } catch (error) {
-    notify(error.message);
+    preparationError = error instanceof Error ? error.message : 'Could not connect this wallet';
+    if (action === 'connect-agent') render();
+    notify(preparationError);
   } finally {
     ownerBusy = false;
   }
