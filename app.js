@@ -395,6 +395,9 @@ let chainSnapshot;
 let chainError;
 let walletAddress = '';
 let ownerBusy = false;
+let paymentPreparation = null;
+let preparingPayment = false;
+let preparationError = '';
 
 async function apiRequest(path, body) {
   const response = await fetch((pagesApi || '') + '/api/' + path, {
@@ -517,7 +520,15 @@ function liveContent(section, id) {
       panel('Contract addresses', pairs(configRows) + chainLink('contract', contractId)));
   }
   if (section === '/demo') {
-    return heading('Live demo', statusLine, refresh) + split(livePayments(snapshot),
+    return heading('Live demo', statusLine, refresh) + split(
+      panel('Agent wallet', pairs([['Network', 'Stellar Testnet'], ['Agent', walletAddress || config.agent]]) +
+        '<p>Connect the wallet registered as the agent to authorize a payment.</p>' +
+        button(walletAddress ? 'Change wallet' : 'Connect agent wallet', 'connect-agent', 'primary') +
+        button(preparingPayment ? 'Preparing proof…' : 'Prepare x402 payment', 'prepare-payment', '', 'demo') +
+        (preparationError ? '<p class="error" role="alert">' + escape(preparationError) + '</p>' : '') +
+        (paymentPreparation ? '<p role="status">Noir proof and unsigned transaction prepared. Expires at ' +
+          new Date(paymentPreparation.expiresAt * 1000).toLocaleTimeString() + '.</p>' : '')),
+      livePayments(snapshot)) + split(
       panel('Contracts on Testnet', pairs(configRows) + chainLink('contract', contractId)));
   }
   return notFound();
@@ -527,14 +538,20 @@ async function chainOwnerAction(action, draft) {
   if (ownerBusy) return;
   ownerBusy = true;
   try {
-    const freighter = await import('/dist/wallet.js');
-    if (!(await freighter.isConnected()).isConnected) throw new Error('Install or unlock Freighter to continue');
-    const network = await freighter.getNetworkDetails();
+    const walletKitUrl = new URL('./dist/wallet.js', import.meta.url);
+    const walletKit = await import(walletKitUrl.href);
+    const network = await walletKit.getNetwork();
     const passphrase = 'Test SDF Network ; September 2015';
-    if (network.error || network.networkPassphrase !== passphrase) throw new Error('Select Stellar Testnet in Freighter');
-    const wallet = await freighter.requestAccess();
-    if (wallet.error || !wallet.address) throw new Error('Freighter connection was declined');
+    if (network.networkPassphrase !== passphrase) throw new Error('Select Stellar Testnet in your wallet');
+    const wallet = await walletKit.connect();
+    if (!wallet.address) throw new Error('Wallet connection was declined');
     walletAddress = wallet.address;
+    if (action === 'connect-agent') {
+      if (walletAddress !== chainSnapshot.config.agent) throw new Error('Connect the agent wallet registered on this account');
+      render();
+      notify('Agent wallet connected');
+      return;
+    }
     if (action === 'connect') {
       render();
       notify('Freighter connected');
@@ -542,8 +559,8 @@ async function chainOwnerAction(action, draft) {
     }
     if (walletAddress !== chainSnapshot.config.owner) throw new Error('Connect the Leash owner wallet to sign this change');
     const prepared = await apiRequest('owner/prepare', { action, address: walletAddress, draft });
-    const signature = await freighter.signTransaction(prepared.xdr, { address: walletAddress, networkPassphrase: passphrase });
-    if (signature.error || !signature.signedTxXdr) throw new Error('Freighter did not sign the transaction');
+    const signature = await walletKit.signTransaction(prepared.xdr, { address: walletAddress, networkPassphrase: passphrase });
+    if (!signature.signedTxXdr) throw new Error('Wallet did not sign the transaction');
     const { hash } = await apiRequest('owner/submit', { signedXdr: signature.signedTxXdr });
     notify('Submitted to Stellar Testnet');
     for (let attempt = 0; attempt < 15; attempt++) {
@@ -561,6 +578,42 @@ async function chainOwnerAction(action, draft) {
     notify(error.message);
   } finally {
     ownerBusy = false;
+  }
+}
+
+async function prepareX402Payment() {
+  if (preparingPayment) return;
+  preparingPayment = true;
+  preparationError = '';
+  paymentPreparation = null;
+  const renderDemo = () => {
+    if (page?.section === '/demo') render();
+  };
+  renderDemo();
+  try {
+    const walletKitUrl = new URL('./dist/wallet.js', import.meta.url);
+    const walletKit = await import(walletKitUrl.href);
+    const network = await walletKit.getNetwork();
+    if (network.networkPassphrase !== 'Test SDF Network ; September 2015') {
+      throw new Error('Select Stellar Testnet in your wallet');
+    }
+    const wallet = await walletKit.connect();
+    if (!wallet.address || wallet.address !== chainSnapshot.config.agent) {
+      throw new Error('Connect the agent wallet registered on this account');
+    }
+    walletAddress = wallet.address;
+    paymentPreparation = await apiRequest('leash/prepare', { agent: walletAddress });
+    if (typeof paymentPreparation.xdr !== 'string' ||
+        !Number.isSafeInteger(paymentPreparation.expiresAt)) {
+      paymentPreparation = null;
+      throw new Error('Render returned an invalid prepared transaction');
+    }
+    notify('Noir proof prepared. The transaction is not signed or sent.');
+  } catch (error) {
+    preparationError = error instanceof Error ? error.message : 'Could not prepare the x402 payment';
+  } finally {
+    preparingPayment = false;
+    renderDemo();
   }
 }
 
@@ -669,6 +722,8 @@ app.addEventListener('click', event => {
   if (action === 'menu') toggleMenu();
   if (action === 'refresh-chain') void refreshChain();
   if (action?.startsWith('chain-')) void chainOwnerAction(action.slice(6));
+  if (action === 'connect-agent') void chainOwnerAction('connect-agent');
+  if (action === 'prepare-payment') void prepareX402Payment();
   if (action === 'owner-required') notify('Read-only demo · owner signing is unavailable');
   if (action === 'copy-intent') void copyText(document.querySelector('main pre').textContent);
   if (action === 'export') exportCsv();
